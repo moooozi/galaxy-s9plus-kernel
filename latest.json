@@ -1,0 +1,14 @@
+{
+  "url": "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git",
+  "series": "7.3",
+  "policy": "latest-supported-patch",
+  "releases_url": "https://www.kernel.org/releases.json",
+  "mirrors": [
+    "https://github.com/gregkh/linux.git"
+  ],
+  "version": "7.3.7",
+  "tag": "v7.3.7",
+  "commit": "c75c928bb4af01748aa107d9fb254e7ac79c49a9",
+  "resolved_from": "https://github.com/gregkh/linux.git",
+  "revision": 3
+}

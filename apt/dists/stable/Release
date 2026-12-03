@@ -1,0 +1,22 @@
+Architectures: arm64
+Codename: stable
+Components: main
+Date: Thu, 03 Dec 2026 07:37:31 +0000
+Origin: Galaxy S9+ kernels
+Suite: stable
+MD5Sum:
+ 47840c7652adb5ec2797d6d414943500              134 Release
+ ca24a6638477cb9dc48629b22752ac6d             1216 main/binary-arm64/Packages
+ 7041f23ce29ac814150f76460c3500a4              557 main/binary-arm64/Packages.gz
+SHA1:
+ 29de1ee724624b938fcd3faa9871b32a0ed3bda7              134 Release
+ e69990cd36a0a0450f525f514fb5fa6fe390bc6a             1216 main/binary-arm64/Packages
+ 3771ba1e448f2300499da1a69e0b21b91a6b2b27              557 main/binary-arm64/Packages.gz
+SHA256:
+ 0ca0935a57ffd4a570bb79378cbf62e906c101e1dbb3d492d6faf0e16bf8b09b              134 Release
+ f2addc90002e4db2192ddf99f0973058dd177e83870a06e9991477e764457859             1216 main/binary-arm64/Packages
+ c12fb3b73e000699ef65856a4b3bf40ccd24400a051b69b53a6b13e774db1e26              557 main/binary-arm64/Packages.gz
+SHA512:
+ 782471489eef75fade4aff8c4c3ba0610e28b8914a818470eaffe4352154020396ec594ec57f3a57b13524d979bf2f8d3dc210d61becd308618fe16e1f66b3da              134 Release
+ 62a7f0305e0d5f793937b77cff16421e290159684a8c83a1e5611a24d71a2b9b9818ec8ba6854221a198a2ed892c011230929ea45fd486d89a77ce5a94b456d0             1216 main/binary-arm64/Packages
+ d0a160613d3eb2885ee30a0a1b0f0610487a3a7b0f251855aebdb166b5cd069fa80a913118a56ff6e4a13ab8f93ddbfcc320b57c0fde7cda543e6f977398faa3              557 main/binary-arm64/Packages.gz
