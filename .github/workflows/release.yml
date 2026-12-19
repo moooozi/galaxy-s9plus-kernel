@@ -145,11 +145,7 @@ jobs:
     runs-on: ubuntu-26.04
     permissions:
       contents: write
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      actions: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -161,81 +157,40 @@ jobs:
           pattern: kernel-*
           merge-multiple: true
           path: dist/assets
-      - name: Restore cumulative package repository
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if git ls-remote --exit-code --heads origin gh-pages; then
-            git fetch origin gh-pages
-            mkdir -p site
-            git archive FETCH_HEAD | tar -x -C site
-          else
-            mkdir -p site
-          fi
       - name: Import owner GPG signing key
         uses: ./.github/actions/gpg-signing
         with:
           private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.GPG_PASSPHRASE }}
           fingerprint: ${{ vars.GPG_SIGNING_KEY_FINGERPRINT }}
-      - name: Sign package indexes
-        env:
-          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-          APK_PRIVATE_KEY: ${{ secrets.APK_PRIVATE_KEY }}
-          APK_SIGNING_KEY: /work/.build/signing/s9plus.rsa
-        run: |
-          test -n "$APK_PRIVATE_KEY"
-          umask 077
-          mkdir -p .build/signing dist/packages
-          printf '%s\n' "$APK_PRIVATE_KEY" > .build/signing/s9plus.rsa
-          find dist/assets -name '*.deb' -o -name '*.apk' | while read -r p; do cp "$p" dist/packages/; done
-          sudo apt-get update
-          sudo apt-get install -y apt-utils dpkg-dev
-          bash scripts/ci/publish-index.sh site
-          rm -f .build/signing/s9plus.rsa
-      - name: Publish immutable release assets and sources
+      - name: Publish signed kernel release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.select.outputs.tag }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: |
           mkdir -p dist/release
-          for variant in unified; do
-            tar -C "dist/assets/$variant" -I 'zstd -T0 -3' -cf "dist/release/s9plus-$variant.tar.zst" .
-            cp dist/assets/"$variant"/*.deb dist/assets/"$variant"/*.apk dist/release/
-          done
+          tar -C dist/assets/unified -I 'zstd -T0 -3' -cf dist/release/s9plus-unified.tar.zst .
+          cp dist/assets/unified/*.deb dist/assets/unified/*.apk dist/release/
           cp dist/kernel-selection.json dist/release/
-          (cd dist/release && sha256sum ./* > SHA256SUMS)
+          (cd dist/release && sha256sum ./* > SHA256SUMS && sha256sum -c SHA256SUMS)
           "$GPG_SIGNING_WRAPPER" --armor --detach-sign --output dist/release/SHA256SUMS.asc dist/release/SHA256SUMS
+          gpg --batch --verify dist/release/SHA256SUMS.asc dist/release/SHA256SUMS
           git -c user.name=moooozi -c user.email=92719420+moooozi@users.noreply.github.com tag -s "$TAG" "$GITHUB_SHA" -m "Galaxy S9+ $TAG"
           git push origin "refs/tags/$TAG"
-          gh release create "$TAG" dist/release/* --target "$GITHUB_SHA" --title "Galaxy S9+ $TAG" \
-            --notes 'Shared kernel, signed Debian/Alpine packages, BOOT, modules and corresponding sources. Reboot after a package update. New build artifacts require hardware validation before use on a primary device.'
-      - name: Save cumulative repository
+          gh release create "$TAG" dist/release/* --verify-tag --draft --title "Galaxy S9+ $TAG" \
+            --notes 'Shared kernel, signed Debian/Alpine packages, BOOT, modules and corresponding sources. New build artifacts require hardware validation.'
+          mkdir -p dist/release-check
+          gh release download "$TAG" --dir dist/release-check
+          for file in dist/release/*; do cmp "$file" "dist/release-check/${file##*/}"; done
+          (cd dist/release-check && sha256sum -c SHA256SUMS)
+          gpg --batch --verify dist/release-check/SHA256SUMS.asc dist/release-check/SHA256SUMS
+          gh release edit "$TAG" --draft=false
+      - name: Dispatch package repository deployment
         env:
           GH_TOKEN: ${{ github.token }}
-          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run: |
-          git -C site init -b gh-pages
-          git -C site config user.name github-actions
-          git -C site config user.email github-actions[bot]@users.noreply.github.com
-          git -C site add .
-          git -C site -c gpg.program="$GPG_SIGNING_WRAPPER" -c user.signingkey="$GPG_SIGNING_KEY_FINGERPRINT!" -c commit.gpgsign=true commit -m 'Publish signed kernel package indexes'
-          git -C site remote add origin "$(git remote get-url origin)"
-          git -C site -c credential.helper='!gh auth git-credential' push --force origin HEAD:gh-pages
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: site
-      - id: deployment
-        uses: actions/deploy-pages@v5
-        continue-on-error: true
-      - name: Wait before retrying Pages deployment
-        if: steps.deployment.outcome == 'failure'
-        run: sleep 30
-      - name: Retry Pages deployment
-        if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v5
+          TAG: ${{ needs.select.outputs.tag }}
+        run: gh workflow run publish-pages.yml --ref main -f release_tag="$TAG"
       - name: Remove ephemeral GPG keyring
         if: always()
         run: python3 .github/actions/gpg-signing/cleanup.py

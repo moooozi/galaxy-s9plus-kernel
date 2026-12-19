@@ -1,0 +1,81 @@
+name: Publish kernel package repository
+on:
+  schedule:
+    - cron: '43 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Optional published release tag to check before deployment
+        type: string
+        required: false
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: kernel-pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: vars.PRODUCTION_SIGNING_READY == 'true'
+    runs-on: ubuntu-26.04
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v7
+      - name: Reconstruct from signed releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: python3 scripts/ci/stage-releases.py
+      - name: Import owner GPG signing key
+        uses: ./.github/actions/gpg-signing
+        with:
+          private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.GPG_PASSPHRASE }}
+          fingerprint: ${{ vars.GPG_SIGNING_KEY_FINGERPRINT }}
+      - name: Create signed package indexes
+        env:
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          APK_PRIVATE_KEY: ${{ secrets.APK_PRIVATE_KEY }}
+          APK_SIGNING_KEY: /work/.build/signing/s9plus.rsa
+        run: |
+          test -n "$APK_PRIVATE_KEY"
+          umask 077
+          mkdir -p .build/signing
+          printf '%s\n' "$APK_PRIVATE_KEY" > .build/signing/s9plus.rsa
+          sudo apt-get update
+          sudo apt-get install -y apt-utils dpkg-dev
+          bash scripts/ci/publish-index.sh site
+          rm -f .build/signing/s9plus.rsa
+      - name: Save repository snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          git -C site init -b gh-pages
+          git -C site config user.name github-actions
+          git -C site config user.email github-actions[bot]@users.noreply.github.com
+          git -C site add .
+          git -C site -c gpg.program="$GPG_SIGNING_WRAPPER" -c user.signingkey="$GPG_SIGNING_KEY_FINGERPRINT!" -c commit.gpgsign=true commit -m 'Publish signed kernel package indexes'
+          git -C site remote add origin "$(git remote get-url origin)"
+          git -C site -c credential.helper='!gh auth git-credential' push --force origin HEAD:gh-pages
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - name: Wait before retrying Pages deployment
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - name: Retry Pages deployment
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+      - name: Verify live repository
+        run: python3 scripts/ci/verify-live-repository.py
+      - name: Remove ephemeral GPG keyring
+        if: always()
+        run: python3 .github/actions/gpg-signing/cleanup.py

@@ -31,7 +31,10 @@ if not isinstance(revision, int) or revision < 1:
     raise ValueError('package_revision must be positive')
 selection['revision'] = revision
 tag = 'v' + selection['version'] + '-r' + str(revision)
-exists = get('/releases/tags/' + tag) is not None
+existing = get('/releases/tags/' + tag)
+if existing and existing.get('draft'):
+    raise RuntimeError(f'{tag} is an incomplete draft; inspect and recover it before retrying')
+exists = existing is not None
 Path('dist/kernel-selection.json').write_text(json.dumps(selection, indent=2) + '\n')
 with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
     output.write(f'build={str(not exists).lower()}\ntag={tag}\n')

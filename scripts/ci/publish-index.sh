@@ -33,4 +33,4 @@ docker run --rm -v "$PWD:/work" -w /work -e APK_SIGNING_KEY \
       apk index --rewrite-arch aarch64 -o APKINDEX.tar.gz ./*.apk
       abuild-sign -k "$APK_SIGNING_KEY" APKINDEX.tar.gz
     ' sh "$site"
-printf '%s\n' '<!doctype html><title>Galaxy S9+ kernels</title><h1>Galaxy S9+ kernels</h1><p>Signed APT and APK repositories. Sources and installation notes: <a href="https://github.com/moooozi/galaxy-s9plus-kernel">kernel repository</a>.</p>' > "$site/index.html"
+cp dist/index.html "$site/index.html"

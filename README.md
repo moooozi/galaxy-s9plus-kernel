@@ -36,8 +36,15 @@ the build and source checks succeed. Bump `release-policy.json`'s
 
 GitHub Releases contains Debian/Alpine packages and a shared bundle with
 BOOT, matching modules, configuration, manifests, checksums and corresponding
-kernel/port/loader source. GitHub Pages hosts cumulative, signed APT and APK
-indexes. Only public repository keys live in this checkout. Production CI signing keys
+kernel/port/loader source. A separate Pages workflow reconstructs the signed APT
+and APK repositories from published releases, checks each release signature and
+package checksum, and verifies the live indexes after deployment. The release
+workflow dispatches it after publishing; it also runs on a schedule and can be
+started manually with an optional release tag. Retries reuse published releases
+and never rebuild kernels. All supported published releases are currently kept;
+no pruning policy is enabled. `gh-pages` remains a replaceable snapshot. A failed
+release upload can leave a draft and tag: inspect and recover that draft before
+retrying the build. Only public repository keys live in this checkout. Production CI signing keys
 are owner-created Actions secrets (`GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`,
 `APK_PRIVATE_KEY`), with the signer selected by the non-secret repository
 variable `GPG_SIGNING_KEY_FINGERPRINT`. The encrypted GPG key is imported into
