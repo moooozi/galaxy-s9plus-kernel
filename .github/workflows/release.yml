@@ -229,6 +229,13 @@ jobs:
           path: site
       - id: deployment
         uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - name: Wait before retrying Pages deployment
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - name: Retry Pages deployment
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v5
       - name: Remove ephemeral GPG keyring
         if: always()
         run: python3 .github/actions/gpg-signing/cleanup.py
