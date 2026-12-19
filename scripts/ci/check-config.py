@@ -6,7 +6,8 @@ config = dict(line.split('=', 1) for line in Path(sys.argv[1]).read_text().split
               if line.startswith('CONFIG_') and '=' in line)
 required = ['SCSI_UFS_EXYNOS9810', 'EXT4_FS', 'S9PLUS_CPUIDLE', 'USB_CONFIGFS',
             'CHARGER_MAX77705', 'BATTERY_MAX17042', 'S9PLUS_CHARGE_LIMIT',
-            'DRM_S9P_DECON', 'DRM_PANFROST', 'TOUCHSCREEN_S6SY761', 'RFKILL']
+            'DRM_S9P_DECON', 'DRM_PANFROST', 'TOUCHSCREEN_S6SY761', 'RFKILL',
+            'LEDS_CLASS_MULTICOLOR', 'LEDS_MAX77705']
 for symbol in required:
     if config.get('CONFIG_' + symbol) != 'y':
         raise SystemExit(f'required built-in missing: {symbol}')
