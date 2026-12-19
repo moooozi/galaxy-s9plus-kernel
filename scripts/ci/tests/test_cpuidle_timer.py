@@ -7,6 +7,17 @@ import unittest
 
 
 class CpuIdleTimerTests(unittest.TestCase):
+    def test_idle_defaults_and_recovery_parameter(self):
+        source = (Path(__file__).resolve().parents[3] / 'src/cpuidle/s9plus-idle.c').read_text()
+        state = re.search(r'\{ \.name = "C2".*?\},', source, re.S).group()
+        self.assertIn('CPUIDLE_FLAG_TIMER_STOP', state)
+        self.assertNotIn('CPUIDLE_FLAG_OFF', state)
+        init = source[source.index('static int __init s9plus_idle_init'):]
+        self.assertIn('if (!cpus)', init)
+        self.assertLess(init.index('if (!cpus)'), init.index('ioremap('))
+        self.assertLess(init.index('zrn_broadcast_init()'), init.index('cpuidle_register('))
+        self.assertIn('cpus != 0x0c', init)
+
     def test_failed_programming_never_reports_a_usable_wakeup(self):
         source = (Path(__file__).resolve().parents[3] / 'src/cpuidle/s9plus-idle.c').read_text()
         functions = []

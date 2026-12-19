@@ -7,6 +7,6 @@ config S9PLUS_CPUIDLE
 	help
 	  Board-specific legacy PSCI core powerdown for validated A55 CPUs 2/3,
 	  with a hardware MCT broadcast clockevent. Requires the star2lte suspend
-	  affinity correction. C2 is disabled initially; enable through the
-	  standard cpuidle sysfs interface after checking persistent boot guards.
+	  affinity correction. C2 is available after successful timer and idle
+	  driver registration. Set s9plus_cpuidle.cpus=0 at boot to disable it.
 	  No cluster powerdown or system suspend support is provided.

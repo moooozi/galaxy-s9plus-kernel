@@ -37,8 +37,9 @@ the journal; the loader's counter checks reject it as usable C2.
 module is retained under `experiments/cpuidle/driver/`, but is not compiled or
 packaged by current pipelines. Direct `cpu_suspend`/`cpu_resume` references
 replace private-address module parameters without exporting architecture
-symbols. C2 is initially off; the durable userspace guard enables only the
-validated CPUs2/3 and requires fresh C2 and G0 progress before confirmation.
+symbols. C2 was initially off and enabled by a durable userspace guard. The
+driver now makes it available on CPUs 2/3 at kernel initialization; a local
+7.3.10 build passed a limited phone trial.
 The timer clears inherited comparator state before IRQ installation, pins its
 IRQ to CPU0 with balancing disabled, and checks synchronized MMIO write status.
 These changes do not widen the CPU mask or implement system/cluster suspend.

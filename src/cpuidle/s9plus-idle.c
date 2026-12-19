@@ -3,7 +3,7 @@
  * 7f42ddc3ba468e4e21c7145cbb973f5aa57d5358.
  * See experiments/cpuidle/SOURCE.md in the port repository.
  * Per-core C2 only, CPUs 2 and 3. No SICD, hotplug or system suspend.
- * Built into the kernel; C2 starts disabled until userspace validates the guard.
+ * Built into the kernel; C2 is available once the hardware timer is registered.
  */
 #include <linux/cpu.h>
 #include <linux/clocksource.h>
@@ -41,7 +41,7 @@ static bool integrated = true;
 module_param(integrated, bool, 0444);
 static unsigned int cpus = 0x0c;
 module_param(cpus, uint, 0444);
-MODULE_PARM_DESC(cpus, "mask of the CPUs to give the power-down state");
+MODULE_PARM_DESC(cpus, "0 disables S9+ idle; 0x0c enables validated CPUs 2 and 3");
 
 static unsigned long cpu_resume_pa;
 static void __iomem *pmu, *bid;
@@ -138,7 +138,7 @@ static struct cpuidle_driver driver = {
   { .name = "WFI", .desc = "wait for interrupt", .enter = enter_wfi,
     .exit_latency = 1, .target_residency = 1 },
   { .name = "C2", .desc = "A55 core power down", .enter = enter_powerdown,
-    .flags = CPUIDLE_FLAG_TIMER_STOP | CPUIDLE_FLAG_RCU_IDLE | CPUIDLE_FLAG_OFF,
+    .flags = CPUIDLE_FLAG_TIMER_STOP | CPUIDLE_FLAG_RCU_IDLE,
     .exit_latency = 160, .target_residency = 2000 },
  },
  .state_count = 2,
@@ -395,6 +395,10 @@ err:
 static int __init s9plus_idle_init(void)
 {
  int ret;
+ if (!cpus) {
+  pr_info("s9plus-cpuidle: disabled by boot parameter\n");
+  return 0;
+ }
  /* Keep the validated mask, including on older kernels with hash collisions.
   * The hash correction alone does not validate additional cores. Keep CPU0
   * available for the broadcast timer. */
@@ -424,7 +428,7 @@ static int __init s9plus_idle_init(void)
   /* A built-in clockevent remains valid even if idle registration fails. */
   return ret;
  }
- pr_info("s9plus-cpuidle: C2 registered disabled for CPUs 2,3; no cluster or system suspend\n");
+ pr_info("s9plus-cpuidle: C2 available for CPUs 2,3; no cluster or system suspend\n");
  return 0;
 unmap:
  if (bid)

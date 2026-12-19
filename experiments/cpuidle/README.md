@@ -4,11 +4,19 @@ The current driver lives in `src/cpuidle/` and is built into the kernel with
 `CONFIG_S9PLUS_CPUIDLE=y`. It calls the architecture suspend/resume interfaces
 directly; the build no longer packages the experimental private-symbol module.
 `driver/` preserves the historical module for provenance/rollback research only.
-C2 starts disabled (`CPUIDLE_FLAG_OFF`). The rootfs helper checks the durable
-failure marker and driver identity, schedules independent confirmation, then
-enables CPUs2/3 through the standard cpuidle `disable` attributes. It never
-reads kallsyms or passes function addresses into a module. A failed startup
-leaves the marker and rolls back partial enablement.
+C2 becomes available on CPUs 2 and 3 after the timer and cpuidle driver are
+registered successfully. The kernel handles the state directly, without a
+userspace service or persistent trial marker. `s9plus_cpuidle.cpus=0` on the
+kernel command line disables this driver for recovery (not yet boot-tested).
+The historical helper under `rootfs/` is kept only for reference and is not
+included in new distribution packages.
+
+A local 7.3.10 build with this default booted on the S9+ on December 19.
+Across two minutes of pinned 10 ms sleeps, both C2 counters and G0 interrupts
+advanced with no new late events or timer write failures. After power-off and a
+subsequent boot, both cores again passed 100 pinned sleeps and their counters
+and G0 interrupts advanced. This is a limited device trial, not long-term
+stability or power-consumption validation. The test used a local build.
 
 The built-in MCT clockevent is registered with C2 still disabled. Initial
 comparator state is cleared before installing its IRQ, the IRQ stays on CPU0,
@@ -41,33 +49,29 @@ continues ticking when a powered-down core's architectural timer stops, and
 sends the broadcast wake interrupt through CPU0. See [SOURCE.md](SOURCE.md).
 
 Build the current driver with the kernel through `scripts/build/apply_drivers.sh`.
-The separate sensor-module helper no longer compiles CPU idle. The guarded
-CPU-idle service remains the userspace enablement policy. The DT idle states, CPU/GPU voltage stability defaults,
-masked sleep targets and charger boot remain unchanged.
+The separate sensor-module helper no longer compiles CPU idle. The DT idle
+states, CPU/GPU voltage stability defaults, masked sleep targets and charger
+boot remain unchanged.
 
 ## First phone test
 
-After installing the built-in kernel, matching helper and unit, with the phone in reach,
-a charger connected, working USB SSH and the existing watchdog/recovery intact:
+After installing a test kernel, with the phone in reach, a charger connected,
+working USB SSH and the existing watchdog/recovery intact:
 
 ```sh
-sudo systemctl daemon-reload
-sudo systemctl start s9plus-cpuidle.service
-grep -H . /sys/devices/system/cpu/cpu{2,3}/cpuidle/state1/{name,usage,time}
+grep -H . /sys/devices/system/cpu/cpu{2,3}/cpuidle/state1/{name,disable,usage,time}
 cat /sys/module/s9plus_cpuidle/parameters/{g0_irqs,mct_late_events}
 sudo journalctl -k --no-pager
 ```
 
-Test SSH responsiveness and per-core timed waits/load followed by idle; both
-C2 usage counters and MCT G0 IRQs must advance. The helper schedules an
-independent confirmation after 120 seconds, then requires fresh counter
-progress before removing `/var/lib/s9plus-cpuidle/loading`. A failed boot/load
-leaves this marker and blocks future attempts. Do not clear it automatically.
+Test SSH responsiveness, repeated boots and per-core timed waits/load followed
+by idle; both C2 usage counters and MCT G0 IRQs must advance.
 An idle counter alone does not prove the actual PMU powered the core down;
 inspect PMU state/residency as part of hardware validation.
 
-For rollback, disable the service and reboot. The clockevent is built in and cannot be unloaded. `/etc/s9plus-cpuidle.disable` prevents service
-startup. Enable persistent startup only after the live trial and a reboot pass.
+For rollback, restore the previously verified BOOT image from TWRP, or supply
+`s9plus_cpuidle.cpus=0` in a separately built BOOT image's kernel command line.
+The built-in clockevent cannot be unloaded.
 Full system suspend, cluster powerdown and CPU hotplug remain disabled.
 
 ## Idle measurements

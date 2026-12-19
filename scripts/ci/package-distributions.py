@@ -21,7 +21,8 @@ def main():
     variant, version = manifest['variant'], manifest['version']
     revision = str(manifest['revision'])
     if (variant != 'unified' or not revision.isdecimal()
-            or manifest['release'] != version + '-s9plus'):
+            or manifest['release'] != version + '-s9plus'
+            or manifest.get('cpuidle_policy') != 'kernel'):
         raise ValueError('invalid package metadata')
     name = 'linux-s9plus'
     payload = out / 'payload'
@@ -37,7 +38,6 @@ def main():
     for file in ('boot-s9plus.img', 'kernel-manifest.json', 'kernel.config'):
         shutil.copyfile(bundle / file, target / file)
     shutil.copytree(REPO / 'packaging/runtime', payload, dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
-    shutil.copytree(REPO / 'experiments/cpuidle/rootfs', payload, dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
     for kind in ('audio', 'bluetooth', 'sensors'):
         shutil.copytree(REPO / f'experiments/{kind}/rootfs', payload, dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
     compat = payload / 'usr/local/lib/s9plus-sensors/compat/libwakelock-no-suspend.so'
@@ -70,7 +70,14 @@ def main():
 set -eu
 case "${{1:-configure}}" in configure|triggered) ;; *) exit 0 ;; esac
 depmod {manifest['release']}
-exec /usr/libexec/s9plus-install-boot /usr/share/s9plus-kernel/{variant}
+/usr/libexec/s9plus-install-boot /usr/share/s9plus-kernel/{variant}
+legacy=/etc/systemd/system/multi-user.target.wants/s9plus-cpuidle.service
+if [ -L "$legacy" ]; then
+    case "$(readlink "$legacy")" in
+        /usr/lib/systemd/system/s9plus-cpuidle.service|/lib/systemd/system/s9plus-cpuidle.service) rm "$legacy" ;;
+    esac
+fi
+if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
 '''
     deb = out / 'deb-root'
     shutil.copytree(payload, deb)
@@ -105,7 +112,14 @@ Description: Galaxy S9+ mainline kernel ({variant}) with matching uniLoader BOOT
     post = f'''#!/bin/sh
 set -eu
 depmod {manifest['release']}
-exec /usr/libexec/s9plus-install-boot /usr/share/s9plus-kernel/{variant}
+/usr/libexec/s9plus-install-boot /usr/share/s9plus-kernel/{variant}
+legacy=/etc/systemd/system/multi-user.target.wants/s9plus-cpuidle.service
+if [ -L "$legacy" ]; then
+    case "$(readlink "$legacy")" in
+        /usr/lib/systemd/system/s9plus-cpuidle.service|/lib/systemd/system/s9plus-cpuidle.service) rm "$legacy" ;;
+    esac
+fi
+if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
 '''
     for suffix in ('post-install', 'post-upgrade'):
         (alpine / f'{name}.{suffix}').write_text(post)

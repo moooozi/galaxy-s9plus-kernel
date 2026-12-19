@@ -129,8 +129,13 @@ The parent port's [hardware validation](https://github.com/moooozi/galaxy-s9plus
 is for kernel 7.3.1, CPUs2/3 idle, guarded sensor startup and bounded audio
 recovery. The new shared 7.3.4 kernel and the preservation worker need their own device
 trial. Wider CPU/SoC idle, system suspend, camera, cellular/call audio and
-microphones remain unsupported or unvalidated. CPU idle still starts disabled
-until the existing userspace guard confirms it can enable only CPUs2/3.
+microphones remain unsupported or unvalidated. The development driver makes C2
+available for CPUs 2 and 3 after its hardware timer and idle driver initialize.
+A locally built 7.3.10 test kernel booted on the S9+ and passed pinned wakeup
+and idle-counter tests over multiple boots; long-term stability is not yet
+established. For recovery,
+`s9plus_cpuidle.cpus=0` on the kernel command line disables the driver (not
+yet boot-tested), or restore the previous BOOT image from TWRP.
 
 Driver/firmware/loader licenses and provenance remain in `THIRD-PARTY.md`,
 individual source headers and the corresponding source release assets.

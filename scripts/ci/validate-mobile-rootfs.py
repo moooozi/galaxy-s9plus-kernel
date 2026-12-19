@@ -40,11 +40,14 @@ def validate(root, variant, manifest_path):
         require(vermagic.startswith(manifest['release'] + ' '), f'Wrong {module} kernel release')
     require(command('modinfo', '-k', manifest['release'], '-F', 'filename',
                     's9plus-cpuidle') == '(builtin)', 'CPU idle is not built in')
-    for service in ('s9plus-sensorhub', 's9plus-sensors', 's9plus-cpuidle'):
+    for service in ('s9plus-sensorhub', 's9plus-sensors'):
         require((root / f'etc/systemd/system/{service}.service').is_file(),
                 f'Missing experimental hardware service: {service}')
-    require(command('systemctl', 'is-enabled', 's9plus-cpuidle.service') == 'enabled',
-            'Verified conservative CPU idle service is disabled')
+    if manifest.get('cpuidle_policy') != 'kernel':
+        require((root / 'etc/systemd/system/s9plus-cpuidle.service').is_file(),
+                'Missing legacy CPU idle service')
+        require(command('systemctl', 'is-enabled', 's9plus-cpuidle.service') == 'enabled',
+                'Legacy CPU idle service is disabled')
     require(command('systemctl', 'is-enabled', 's9plus-sensors.service') == 'enabled',
             'Verified IIO sensor service is disabled')
     require((root / 'usr/lib/udev/rules.d/61-s9plus-sensor-mount.rules').is_file(),

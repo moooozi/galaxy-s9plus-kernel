@@ -17,7 +17,7 @@ class SharedPackage(unittest.TestCase):
             root = Path(tmp)
             bundle = root / 'bundle'
             bundle.mkdir()
-            manifest = {'variant': 'unified', 'version': '7.3.4', 'revision': 2, 'release': '7.3.4-s9plus'}
+            manifest = {'variant': 'unified', 'version': '7.3.4', 'revision': 2, 'release': '7.3.4-s9plus', 'cpuidle_policy': 'kernel'}
             (bundle / 'kernel-manifest.json').write_text(json.dumps(manifest))
             for name in ('boot-s9plus.img', 'kernel.config', 'libwakelock-no-suspend.so'):
                 (bundle / name).write_bytes(b'package test fixture')
@@ -30,18 +30,54 @@ class SharedPackage(unittest.TestCase):
             deb = next(out.glob('*.deb'))
             self.assertEqual(deb.name, 'linux-s9plus_7.3.4-2_arm64.deb')
             payload = out / 'payload'
-            for name in ('s9plus-cpuidle', 's9plus-audio', 's9plus-bluetooth', 's9plus-sensorhub', 's9plus-sensors', 's9plus-battery-settings'):
+            for name in ('s9plus-audio', 's9plus-bluetooth', 's9plus-sensorhub', 's9plus-sensors', 's9plus-battery-settings'):
                 self.assertTrue((payload / f'usr/lib/systemd/system/{name}.service').is_file())
                 self.assertFalse((payload / f'etc/systemd/system/{name}.service').exists())
+            self.assertFalse((payload / 'usr/lib/systemd/system/s9plus-cpuidle.service').exists())
+            self.assertFalse((payload / 'usr/sbin/s9plus-cpuidle').exists())
             self.assertFalse((payload / 'etc/s9plus/battery-preservation.json').exists())
             self.assertIn('pkgname=linux-s9plus\n', (out / 'apkbuild/APKBUILD').read_text())
             self.assertIn('/usr/share/s9plus-kernel/unified', (out / 'deb-root/DEBIAN/postinst').read_text())
             self.assertIn('linux-s9plus-full, linux-s9plus-embedding', (out / 'deb-root/DEBIAN/control').read_text())
+
+            # Exercise the actual migration for both package formats without
+            # touching systemd or block devices on the test host.
+            for hook in (out / 'deb-root/DEBIAN/postinst', out / 'apkbuild/linux-s9plus.post-upgrade'):
+                original = hook.read_text()
+                link = root / 's9plus-cpuidle.service'
+                script = original.replace('/etc/systemd/system/multi-user.target.wants/s9plus-cpuidle.service', str(link))
+                script = script.replace('depmod 7.3.4-s9plus', ':')
+                script = script.replace('if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi', ':')
+                install = '/usr/libexec/s9plus-install-boot /usr/share/s9plus-kernel/unified'
+                failed = script.replace(install, 'false')
+                link.symlink_to('/usr/lib/systemd/system/s9plus-cpuidle.service')
+                self.assertNotEqual(subprocess.run(['sh', '-c', failed, 'test', 'configure']).returncode, 0)
+                self.assertTrue(link.is_symlink())
+                link.unlink()
+                script = script.replace(install, ':')
+                link.symlink_to('/usr/lib/systemd/system/s9plus-cpuidle.service')
+                subprocess.run(['sh', '-c', script, 'test', 'configure'], check=True)
+                self.assertFalse(link.is_symlink())
+                link.symlink_to('/custom/local.service')
+                subprocess.run(['sh', '-c', script, 'test', 'configure'], check=True)
+                self.assertEqual(link.readlink(), Path('/custom/local.service'))
+                link.unlink()
 
     def test_legacy_bundle_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / 'kernel-manifest.json').write_text(json.dumps({'variant': 'embedding', 'version': '7.3.4', 'revision': 1, 'release': '7.3.4-s9plus-embedding'}))
             result = subprocess.run(['python3', str(REPO / 'scripts/ci/package-distributions.py'), str(root), str(root / 'out')], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('invalid package metadata', result.stderr)
+
+    def test_old_kernel_without_policy_cannot_lose_its_guard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'kernel-manifest.json').write_text(json.dumps({
+                'variant': 'unified', 'version': '7.3.10', 'revision': 3,
+                'release': '7.3.10-s9plus'}))
+            result = subprocess.run(['python3', str(REPO / 'scripts/ci/package-distributions.py'),
+                                     str(root), str(root / 'out')], capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn('invalid package metadata', result.stderr)

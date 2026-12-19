@@ -121,7 +121,7 @@ def main():
             raise ValueError('quiet loader setting missing: ' + required)
     shutil.copyfile(loader_config, destination / 'loader.config')
     manifest['loader_config_sha256'] = sha256(destination / 'loader.config')
-    manifest.update(variant=variant, revision=int(manifest.get('revision', 1)), release=release, modules=module_manifest, boot_sha256=sha256(boot),
+    manifest.update(variant=variant, revision=int(manifest.get('revision', 1)), release=release, modules=module_manifest, boot_sha256=sha256(boot), cpuidle_policy='kernel',
                     port_dirty=bool(subprocess.check_output(['git', '-c', f'safe.directory={REPO}', '-C', str(REPO), 'status', '--porcelain'], text=True).strip()),
                     port_commit=subprocess.check_output(['git', '-c', f'safe.directory={REPO}', '-C', str(REPO), 'rev-parse', 'HEAD'], text=True).strip())
     (destination / 'kernel-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
