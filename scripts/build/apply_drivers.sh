@@ -89,4 +89,13 @@ install -m644 "$PROJ/src/cpuidle/s9plus-idle.c" "$SRC/drivers/cpuidle/" || exit 
 python3 "$PROJ/scripts/build/patch_tree.py" "$SRC" || exit 1
 python3 "$PROJ/experiments/cpuidle/patch-suspend-hash.py" "$SRC" || exit 1
 python3 "$PROJ/scripts/build/charge-limit-kconfig.py" "$SRC" || exit 1
+
+echo "--- Exynos9810 Secure World RNG ---"
+rng_patch="$PROJ/src/rng/exynos9810-trng.patch"
+if ! patch -d "$SRC" -p1 --fuzz=0 --batch --forward --reverse --dry-run \
+	-i "$rng_patch" >/dev/null 2>&1; then
+	patch -d "$SRC" -p1 --fuzz=0 --batch --forward -i "$rng_patch" || exit 1
+fi
+install -m644 "$PROJ/src/rng/samsung,exynos9810-trng.yaml" \
+	"$SRC/Documentation/devicetree/bindings/rng/" || exit 1
 echo "APPLY_DRIVERS_OK"

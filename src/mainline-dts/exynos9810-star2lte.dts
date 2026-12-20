@@ -47,6 +47,12 @@
 	model_info-hw_rev = <0x1a>;
 	model_info-hw_rev_end = <0xff>;
 
+	firmware {
+		rng {
+			compatible = "samsung,exynos9810-trng";
+		};
+	};
+
 	chosen {
 		#address-cells = <2>;
 		#size-cells = <1>;

@@ -1,0 +1,170 @@
+Subject: hwrng: exynos: bind the Exynos9810 Secure World RNG
+
+Samsung's Exynos9810 vendor driver uses the CryptoManager SMC interface
+without requesting Linux clocks and opens and closes a session on each
+read. Reuse the mainline SMC data path while following that lifecycle.
+
+Link: https://github.com/ExyHyperBrick/android_kernel_samsung_exynos9810/blob/dc126322e8624ebecb1f9c707b65526ac2cd71bf/drivers/char/hw_random/exyswd-rng.c
+---
+
+diff --git a/drivers/char/hw_random/exynos-trng.c b/drivers/char/hw_random/exynos-trng.c
+--- a/drivers/char/hw_random/exynos-trng.c
++++ b/drivers/char/hw_random/exynos-trng.c
+@@ -23,6 +23,7 @@
+ #include <linux/platform_device.h>
+ #include <linux/pm_runtime.h>
+ #include <linux/property.h>
++#include <linux/string.h>
+
+ #define EXYNOS_TRNG_CLKDIV		0x0
+
+@@ -47,6 +48,7 @@
+
+ /* Driver feature flags */
+ #define EXYNOS_SMC			BIT(0)
++#define EXYNOS9810_SMC			BIT(1)
+
+ #define EXYNOS_SMC_CALL_VAL(func_num)			\
+ 	ARM_SMCCC_CALL_VAL(ARM_SMCCC_FAST_CALL,		\
+@@ -180,6 +182,52 @@
+ 	return ret;
+ }
+
++/*
++ * On Exynos9810 Samsung firmware manages the clocks and the vendor driver
++ * opens and closes a session for each read.
++ */
++static int exynos9810_trng_control(unsigned long operation, bool wait)
++{
++	struct arm_smccc_res res;
++	int attempt;
++
++	for (attempt = 0; attempt < HWRNG_MAX_TRIES; attempt++) {
++		arm_smccc_smc(SMC_CMD_RANDOM, operation, 0, 0, 0, 0, 0, 0, &res);
++		if (res.a0 == HWRNG_RET_OK)
++			return 0;
++		if (res.a0 != HWRNG_RET_RETRY_ERROR)
++			return -EIO;
++		if (wait && attempt + 1 < HWRNG_MAX_TRIES)
++			usleep_range(50, 100);
++	}
++	return -ETIMEDOUT;
++}
++
++static int exynos9810_trng_read(struct hwrng *rng, void *data, size_t max, bool wait)
++{
++	int ret, close_status;
++
++	ret = exynos9810_trng_control(HWRNG_INIT, wait);
++	if (ret)
++		return ret;
++
++	ret = exynos_trng_do_read_smc(rng, data, round_down(max, 8), wait);
++	close_status = exynos9810_trng_control(HWRNG_EXIT, wait);
++	return close_status ? close_status : ret;
++}
++
++static int exynos9810_trng_init(struct hwrng *rng)
++{
++	u64 sample;
++	int ret;
++
++	ret = exynos9810_trng_read(rng, &sample, sizeof(sample), true);
++	memzero_explicit(&sample, sizeof(sample));
++	if (ret < 0)
++		return ret;
++	return ret == sizeof(sample) ? 0 : -EIO;
++}
++
+ static int exynos_trng_probe(struct platform_device *pdev)
+ {
+ 	struct exynos_trng_dev *trng;
+@@ -201,7 +249,12 @@
+
+ 	trng->rng.priv = (unsigned long)trng;
+
+-	if (trng->flags & EXYNOS_SMC) {
++	if (trng->flags & EXYNOS9810_SMC) {
++		trng->rng.init = exynos9810_trng_init;
++		trng->rng.read = exynos9810_trng_read;
++		/* Match the Samsung Exynos9810 vendor driver. */
++		trng->rng.quality = 500;
++	} else if (trng->flags & EXYNOS_SMC) {
+ 		trng->rng.init = exynos_trng_init_smc;
+ 		trng->rng.read = exynos_trng_do_read_smc;
+ 	} else {
+@@ -220,18 +273,20 @@
+ 		goto err_pm_get;
+ 	}
+
+-	trng->clk = devm_clk_get_enabled(&pdev->dev, "secss");
+-	if (IS_ERR(trng->clk)) {
+-		ret = dev_err_probe(&pdev->dev, PTR_ERR(trng->clk),
+-				    "Could not get clock\n");
+-		goto err_clock;
+-	}
+-
+-	trng->pclk = devm_clk_get_optional_enabled(&pdev->dev, "pclk");
+-	if (IS_ERR(trng->pclk)) {
+-		ret = dev_err_probe(&pdev->dev, PTR_ERR(trng->pclk),
+-				    "Could not get pclk\n");
+-		goto err_clock;
++	if (!(trng->flags & EXYNOS9810_SMC)) {
++		trng->clk = devm_clk_get_enabled(&pdev->dev, "secss");
++		if (IS_ERR(trng->clk)) {
++			ret = dev_err_probe(&pdev->dev, PTR_ERR(trng->clk),
++					    "Could not get clock\n");
++			goto err_clock;
++		}
++
++		trng->pclk = devm_clk_get_optional_enabled(&pdev->dev, "pclk");
++		if (IS_ERR(trng->pclk)) {
++			ret = dev_err_probe(&pdev->dev, PTR_ERR(trng->pclk),
++					    "Could not get pclk\n");
++			goto err_clock;
++		}
+ 	}
+
+ 	ret = devm_hwrng_register(&pdev->dev, &trng->rng);
+@@ -257,7 +312,7 @@
+ {
+ 	struct exynos_trng_dev *trng = platform_get_drvdata(pdev);
+
+-	if (trng->flags & EXYNOS_SMC) {
++	if ((trng->flags & EXYNOS_SMC) && !(trng->flags & EXYNOS9810_SMC)) {
+ 		struct arm_smccc_res res;
+
+ 		arm_smccc_smc(SMC_CMD_RANDOM, HWRNG_EXIT, 0, 0, 0, 0, 0, 0,
+@@ -273,7 +328,7 @@
+ 	struct exynos_trng_dev *trng = dev_get_drvdata(dev);
+ 	struct arm_smccc_res res;
+
+-	if (trng->flags & EXYNOS_SMC) {
++	if ((trng->flags & EXYNOS_SMC) && !(trng->flags & EXYNOS9810_SMC)) {
+ 		arm_smccc_smc(SMC_CMD_RANDOM, HWRNG_EXIT, 0, 0, 0, 0, 0, 0,
+ 			      &res);
+ 		if (res.a0 != HWRNG_RET_OK)
+@@ -293,6 +348,13 @@
+ 	ret = pm_runtime_resume_and_get(dev);
+ 	if (ret < 0) {
+ 		dev_err(dev, "Could not get runtime PM.\n");
++		return ret;
++	}
++
++	if (trng->flags & EXYNOS9810_SMC) {
++		ret = exynos9810_trng_control(HWRNG_RESUME, true);
++		if (ret)
++			pm_runtime_put_sync(dev);
+ 		return ret;
+ 	}
+
+@@ -322,6 +384,9 @@
+ 	}, {
+ 		.compatible = "samsung,exynos850-trng",
+ 		.data = (void *)EXYNOS_SMC,
++	}, {
++		.compatible = "samsung,exynos9810-trng",
++		.data = (void *)(EXYNOS_SMC | EXYNOS9810_SMC),
+ 	},
+ 	{ },
+ };
