@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 import unittest
@@ -50,3 +51,72 @@ class BootUpdate(unittest.TestCase):
             self.manifest.update(variant=variant, release='7.3.4-s9plus-' + variant)
             self.write_manifest()
             with self.assertRaises(ValueError): updater.verify_candidate(self.root)
+
+    def test_interrupted_backup_leaves_no_final_file_and_retry_repairs_old_partial(self):
+        boot = self.root / 'partition'
+        original = b'original BOOT contents'
+        boot.write_bytes(original)
+        backups = self.root / 'backups'
+        backup = backups / (hashlib.sha256(original).hexdigest() + '.img')
+        digest = updater.digest
+
+        def fail_verifying_copy(path, count=None):
+            if path.name == 'boot.img':
+                raise OSError('simulated I/O error')
+            return digest(path, count)
+
+        with patch.object(updater, 'digest', side_effect=fail_verifying_copy):
+            with self.assertRaises(OSError):
+                updater.backup_boot(boot, len(original), backups)
+        self.assertFalse(backup.exists())
+
+        backup.write_bytes(b'partial file left by older installer')
+        updater.backup_boot(boot, len(original), backups)
+        self.assertEqual(backup.read_bytes(), original)
+
+    def test_legacy_modules_survive_package_replacement(self):
+        modules, state = self.root / 'modules', self.root / 'state'
+        legacy = modules / self.manifest['release']
+        legacy.mkdir(parents=True)
+        (legacy / 'fixture.ko').write_bytes(b'legacy module')
+        (legacy / 'build').symlink_to('/missing')
+        with patch.object(updater.os, 'sync'):
+            updater.preserve_legacy_modules(self.root, modules, state)
+            shutil.rmtree(legacy)
+            legacy.mkdir()
+            (legacy / 'build').symlink_to('/missing')
+            updater.restore_legacy_modules(modules, state)
+        self.assertEqual((legacy / 'fixture.ko').read_bytes(), b'legacy module')
+        self.assertEqual((legacy / 'build').readlink(), Path('/missing'))
+
+    @unittest.skipUnless(shutil.which('depmod'), 'depmod required')
+    def test_same_version_upgrade_keeps_modules_when_boot_write_rolls_back(self):
+        modules = self.root / 'modules'
+        for revision in (2, 3):
+            release = f'7.3.4-s9plus-r{revision}'
+            source = self.root / release
+            source.mkdir()
+            for name in ('modules.order', 'modules.builtin', 'modules.builtin.modinfo'):
+                (source / name).touch()
+            module = f'module-r{revision}.fixture'
+            data = f'kernel revision {revision}'.encode()
+            (source / module).write_bytes(data)
+            manifest = {'release': release, 'modules': [{
+                'path': f'usr/lib/modules/{release}/{module}',
+                'sha256': hashlib.sha256(data).hexdigest(),
+            }]}
+            with patch.object(updater.os, 'sync'):
+                updater.install_modules(source, manifest, modules)
+
+        target = self.root / 'partition'
+        original = b'old BOOT' * 1024
+        target.write_bytes(original)
+        with self.assertRaisesRegex(RuntimeError, 'BOOT readback verification failed'):
+            updater.write_boot(self.root / 'boot-s9plus.img', 'wrong hash',
+                               target, len(original), self.root / 'backups')
+        self.assertEqual(target.read_bytes(), original)
+        for revision in (2, 3):
+            tree = modules / f'7.3.4-s9plus-r{revision}'
+            self.assertTrue((tree / 'modules.dep').exists())
+            self.assertEqual((tree / f'module-r{revision}.fixture').read_bytes(),
+                             f'kernel revision {revision}'.encode())

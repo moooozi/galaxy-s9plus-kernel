@@ -21,6 +21,7 @@ source=json.loads(manifest.read_text())
 module.export(source['url'], source['commit'], dest, mirrors=source.get('mirrors', []))
 PY
 SRC=$WORK/src/mainline
+revision=$(python3 -c 'import json, sys; print(int(json.load(open(sys.argv[1]))["revision"]))' "$SOURCE_MANIFEST")
 "$REPO/scripts/build/apply_drivers.sh" "$SRC"
 python3 "$REPO/experiments/bluetooth/patch-btbcm-s9plus.py" "$SRC"
 python3 "$REPO/experiments/cpuidle/verify-suspend-hash.py" "$SRC"
@@ -63,7 +64,7 @@ sed -i 's/status = "disabled"; \/\* WLAN-STATUS \*\//status = "okay";/' "$SRC/ar
 cd "$SRC"
 export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
 scripts/config --file out/.config --set-str INITRAMFS_SOURCE "$WORK/initramfs $WORK/initramfs-nodes.list" \
-    --set-str EXTRA_FIRMWARE_DIR "$WORK/firmware" --set-str LOCALVERSION "-s9plus" -d LOCALVERSION_AUTO
+    --set-str EXTRA_FIRMWARE_DIR "$WORK/firmware" --set-str LOCALVERSION "-s9plus-r$revision" -d LOCALVERSION_AUTO
 bash "$REPO/scripts/build/configure-kernel.sh" "$SRC"
 make O=out olddefconfig
 python3 "$REPO/scripts/ci/check-config.py" "$SRC/out/.config"

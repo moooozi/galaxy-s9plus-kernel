@@ -40,7 +40,7 @@ def main():
     shutil.copyfile(work / 'sensors-compat/libwakelock-no-suspend.so', compat)
     manifest['sensor_compat_sha256'] = sha256(compat)
     release = (out / 'include/config/kernel.release').read_text().strip()
-    if release != manifest['version'] + '-s9plus':
+    if release != f"{manifest['version']}-s9plus-r{int(manifest['revision'])}":
         raise ValueError(f'Kernel release mismatch: {release}')
     stage = work / 'module-stage'
     modules = stage / 'usr/lib/modules' / release
@@ -65,8 +65,10 @@ def main():
                                 'sha256': sha256(path), 'vermagic': vermagic})
     for name in ('modules.builtin', 'modules.builtin.modinfo'):
         shutil.copyfile(out / name, modules / name)
-    (modules / 'modules.order').write_text(''.join(
-        str(path.relative_to(modules)) + '\n' for path in sorted(modules.rglob('*.ko'))))
+    with (modules / 'modules.order').open('w') as order:
+        order.write((installed / 'modules.order').read_text())
+        for path in sorted((modules / 'extra').rglob('*.ko')):
+            order.write(str(path.relative_to(modules)) + '\n')
     result = subprocess.run(['depmod', '-e', '-F', str(out / 'System.map'),
                              '-b', str(stage), release], text=True, capture_output=True, check=True)
     if 'unknown symbol' in result.stderr:

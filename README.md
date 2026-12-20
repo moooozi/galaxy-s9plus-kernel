@@ -11,7 +11,7 @@ assembles Debian/postmarketOS images from these released packages.
 
 One shared kernel and module set supports headless Debian 13, postmarketOS
 Plasma Mobile and postmarketOS Phosh. The package is `linux-s9plus`, its kernel
-release is `<version>-s9plus`, and the bundle manifest identifies it as `unified`.
+release is `<version>-s9plus-r<revision>`, and the bundle manifest identifies it as `unified`.
 Audio, Bluetooth, graphics, touch and sensors remain available in every kernel.
 Images choose which optional hardware services to activate.
 
@@ -69,6 +69,9 @@ https://moooozi.github.io/galaxy-s9plus-kernel/apk
 hooks verify the model, BOOT size, matching module hashes, full BOOT backup and
 candidate hash before writing BOOT, then verify readback. A failed candidate
 write attempts backup restoration and verifies it. The hooks never reboot.
+Module directories are retained across package upgrades independently of the
+package payload, so a restored BOOT can still load its matching modules.
+Keep the corresponding module directory when retaining a BOOT backup.
 The new kernel runs after the next reboot. A power failure during BOOT writing
 still requires recovery; TWRP and USERDATA are never written by this hook.
 Images set `S9PLUS_IMAGE_BUILD=1`, so package installation stages files without

@@ -9,9 +9,91 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
+import shutil
 import stat
 import subprocess
 import sys
+import tempfile
+
+
+MODULES = Path('/lib/modules')
+STATE = Path('/var/lib/s9plus-kernel')
+
+
+def sync_directory(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def preserve_legacy_modules(directory, modules=MODULES, state=STATE):
+    """Snapshot package-owned modules before the first upgrade removes them."""
+    manifest_path = directory / 'kernel-manifest.json'
+    if not manifest_path.is_file():
+        return
+    release = json.loads(manifest_path.read_text())['release']
+    if not re.fullmatch(r'\d+\.\d+(?:\.\d+)?-s9plus', release):
+        return
+    source = modules / release
+    saved = state / 'legacy-modules'
+    if saved.exists() or not source.is_dir():
+        return
+    state.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=state) as work:
+        snapshot = Path(work) / 'snapshot'
+        shutil.copytree(source, snapshot / release, symlinks=True)
+        os.sync()
+        snapshot.rename(saved)
+        sync_directory(state)
+
+
+def restore_legacy_modules(modules=MODULES, state=STATE):
+    saved = state / 'legacy-modules'
+    if not saved.is_dir():
+        return
+    modules.mkdir(parents=True, exist_ok=True)
+    subprocess.run(['cp', '-a', str(saved) + '/.', str(modules)], check=True)
+    os.sync()
+    shutil.rmtree(saved)
+
+
+def verify_modules(manifest, directory):
+    prefix = Path('usr/lib/modules') / manifest['release']
+    for item in manifest['modules']:
+        relative = Path(item['path']).relative_to(prefix)
+        if '..' in relative.parts:
+            raise ValueError('invalid module path: ' + item['path'])
+        path = directory / relative
+        if digest(path) != item['sha256']:
+            raise RuntimeError('module integrity check failed: ' + str(path))
+
+
+def install_modules(source, manifest, modules=MODULES):
+    """Keep installed releases independent of package payload replacement."""
+    release = manifest['release']
+    destination = modules / release
+    if destination.exists():
+        verify_modules(manifest, destination)
+    else:
+        modules.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=modules) as work:
+            root = Path(work)
+            stage = root / 'usr/lib/modules' / release
+            shutil.copytree(source, stage)
+            (root / 'lib').symlink_to('usr/lib')
+            verify_modules(manifest, stage)
+            result = subprocess.run(['depmod', '-b', str(root), release],
+                                    check=True, text=True, stderr=subprocess.PIPE)
+            if result.stderr:
+                raise RuntimeError(result.stderr.strip())
+            os.sync()
+            stage.rename(destination)
+            sync_directory(modules)
+    if not (destination / 'modules.dep').is_file():
+        raise RuntimeError('matching modules must be installed before BOOT')
 
 
 def digest(path, count=None):
@@ -34,7 +116,14 @@ def verify_candidate(directory):
     boot = directory / 'boot-s9plus.img'
     if manifest['variant'] != 'unified':
         raise ValueError('unknown kernel variant')
-    if manifest['release'] != manifest['version'] + '-s9plus':
+    if not re.fullmatch(r'[0-9]+\.[0-9]+(?:\.[0-9]+)?', manifest['version']):
+        raise ValueError('invalid kernel version')
+    legacy_release = manifest['version'] + '-s9plus'
+    revision = str(manifest.get('revision', ''))
+    if manifest['release'] != legacy_release and (
+        not re.fullmatch(r'[1-9][0-9]*', revision)
+        or manifest['release'] != f'{legacy_release}-r{revision}'
+    ):
         raise ValueError('kernel version/release mismatch')
     if not 2048 < boot.stat().st_size <= 57671680:
         raise ValueError('invalid BOOT size')
@@ -67,34 +156,19 @@ def boot_partition():
     return target, size
 
 
-def main():
-    manifest, boot = verify_candidate(Path(sys.argv[1]))
-    if os.environ.get('S9PLUS_IMAGE_BUILD') == '1':
-        print('Image assembly: BOOT staged; no block-device write')
-        return
-    if os.geteuid() != 0:
-        raise RuntimeError('must be root')
-    compatible = Path('/proc/device-tree/compatible').read_bytes().split(b'\0')
-    if b'samsung,star2lte' not in compatible:
-        raise RuntimeError('BOOT updates are restricted to samsung,star2lte')
-    lock = open('/run/s9plus-kernel-update.lock', 'w')
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    modules = Path('/lib/modules') / manifest['release']
-    if not (modules / 'modules.dep').is_file():
-        raise RuntimeError('matching modules must be installed before BOOT')
-    for item in manifest['modules']:
-        path = Path('/') / item['path']
-        if not path.exists() and item['path'].startswith('usr/lib/modules/'):
-            path = Path('/') / item['path'][4:]
-        if digest(path) != item['sha256']:
-            raise RuntimeError('module integrity check failed: ' + str(path))
-    target, size = boot_partition()
-    backup_dir = Path('/var/lib/s9plus-kernel/backups')
+def backup_boot(target, size, backup_dir):
+    if not backup_dir.parent.exists():
+        backup_dir.parent.mkdir(parents=True)
+        sync_directory(backup_dir.parent.parent)
     backup_dir.mkdir(parents=True, exist_ok=True)
+    sync_directory(backup_dir.parent)
     before = digest(target, size)
     backup = backup_dir / (before + '.img')
-    if not backup.exists():
-        with target.open('rb') as src, backup.open('xb') as dst:
+    if backup.exists() and backup.stat().st_size == size and digest(backup) == before:
+        return backup, before
+    with tempfile.TemporaryDirectory(dir=backup_dir) as work:
+        temporary = Path(work) / 'boot.img'
+        with target.open('rb') as src, temporary.open('xb') as dst:
             remaining = size
             while remaining:
                 block = src.read(min(1024 * 1024, remaining))
@@ -104,21 +178,62 @@ def main():
                 remaining -= len(block)
             dst.flush()
             os.fsync(dst.fileno())
-    if backup.stat().st_size != size or digest(backup) != before:
-        raise RuntimeError('BOOT backup verification failed')
+        if temporary.stat().st_size != size or digest(temporary) != before:
+            raise RuntimeError('BOOT backup verification failed')
+        temporary.replace(backup)
+        sync_directory(backup_dir)
+    return backup, before
+
+
+def write_boot(boot, expected, target, size, backup_dir):
+    backup, before = backup_boot(target, size, backup_dir)
     try:
         with boot.open('rb') as src, target.open('r+b', buffering=0) as dst:
             while block := src.read(1024 * 1024):
                 if dst.write(block) != len(block):
                     raise RuntimeError('short BOOT write')
             os.fsync(dst.fileno())
-        if digest(target, boot.stat().st_size) != manifest['boot_sha256']:
+        if digest(target, boot.stat().st_size) != expected:
             raise RuntimeError('BOOT readback verification failed')
     except BaseException:
         subprocess.run(['dd', 'if=' + str(backup), 'of=' + str(target), 'bs=1M', 'conv=fsync'], check=True)
         if digest(target, size) != before:
             raise RuntimeError('BOOT restore failed; use recovery before rebooting')
         raise
+    return backup
+
+
+def main():
+    if sys.argv[1] == '--preserve-legacy-modules':
+        preserve_legacy_modules(Path(sys.argv[2]))
+        return
+    directory = Path(sys.argv[1])
+    if os.environ.get('S9PLUS_IMAGE_BUILD') == '1':
+        manifest, boot = verify_candidate(directory)
+        source = directory / 'modules' / manifest['release']
+        if source.exists():
+            install_modules(source, manifest)
+        print('Image assembly: BOOT staged; no block-device write')
+        return
+    if os.geteuid() != 0:
+        raise RuntimeError('must be root')
+    compatible = Path('/proc/device-tree/compatible').read_bytes().split(b'\0')
+    if b'samsung,star2lte' not in compatible:
+        raise RuntimeError('BOOT updates are restricted to samsung,star2lte')
+    lock = open('/run/s9plus-kernel-update.lock', 'w')
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    restore_legacy_modules()
+    manifest, boot = verify_candidate(directory)
+    source = directory / 'modules' / manifest['release']
+    if source.exists():
+        install_modules(source, manifest)
+    else:
+        modules = MODULES / manifest['release']
+        if not (modules / 'modules.dep').is_file():
+            raise RuntimeError('matching modules must be installed before BOOT')
+        verify_modules(manifest, modules)
+    target, size = boot_partition()
+    backup = write_boot(boot, manifest['boot_sha256'], target, size, STATE / 'backups')
     print('Installed ' + manifest['release'] + '; reboot when ready. Backup: ' + str(backup))
 
 

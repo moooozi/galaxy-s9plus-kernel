@@ -170,14 +170,25 @@ static void s9p_usbphy_dump(struct s9p_usbphy *p, const char *when)
 		 buf);
 }
 
-static void s9p_usbphy_pmu(struct s9p_usbphy *p, bool on)
+static int s9p_usbphy_pmu(struct s9p_usbphy *p, bool on)
 {
-	if (!p->pmu)
-		return;
-	regmap_update_bits(p->pmu, PMU_USB20_PHY_CTRL, PMU_PHY_ENABLE,
-			   on ? PMU_PHY_ENABLE : 0);
-	regmap_update_bits(p->pmu, PMU_USB3DP_PHY_CTRL, PMU_PHY_ENABLE,
-			   on ? PMU_PHY_ENABLE : 0);
+	unsigned int value = on ? PMU_PHY_ENABLE : 0;
+	bool changed;
+	int ret;
+
+	ret = regmap_update_bits_check(p->pmu, PMU_USB20_PHY_CTRL,
+				       PMU_PHY_ENABLE, value, &changed);
+	if (ret)
+		return ret;
+
+	ret = regmap_update_bits(p->pmu, PMU_USB3DP_PHY_CTRL,
+				 PMU_PHY_ENABLE, value);
+	if (ret && changed &&
+	    regmap_update_bits(p->pmu, PMU_USB20_PHY_CTRL, PMU_PHY_ENABLE,
+			       value ^ PMU_PHY_ENABLE))
+		dev_err(p->dev, "failed to restore USB2 PHY isolation\n");
+
+	return ret;
 }
 
 /* exynos_cal_usbphy_q_ch(): force the Q-channel active, with its delays */
@@ -228,14 +239,17 @@ static int s9p_usbphy_init(struct phy *phy)
 	if (ret)
 		return ret;
 
-	s9p_usbphy_dump(p, "before init");
-
 	/*
 	 * The vendor releases the PMU isolation in power_on, which its glue
 	 * calls before init. dwc3 calls init first, so release it here too;
 	 * it is idempotent.
 	 */
-	s9p_usbphy_pmu(p, true);
+	ret = s9p_usbphy_pmu(p, true);
+	if (ret) {
+		clk_bulk_disable_unprepare(p->nclks, p->clks);
+		return ret;
+	}
+	s9p_usbphy_dump(p, "before init");
 
 	/* --- phy_exynos_usb_v3p1_enable(), VER_03_0_0 branch --- */
 	s9p_usbphy_q_ch(p, true);
@@ -306,8 +320,11 @@ static int s9p_usbphy_exit(struct phy *phy)
 static int s9p_usbphy_power_on(struct phy *phy)
 {
 	struct s9p_usbphy *p = phy_get_drvdata(phy);
+	int ret;
 
-	s9p_usbphy_pmu(p, true);
+	ret = s9p_usbphy_pmu(p, true);
+	if (ret)
+		return ret;
 	s9p_usbphy_dump(p, "power_on");
 	return 0;
 }
@@ -316,8 +333,7 @@ static int s9p_usbphy_power_off(struct phy *phy)
 {
 	struct s9p_usbphy *p = phy_get_drvdata(phy);
 
-	s9p_usbphy_pmu(p, false);
-	return 0;
+	return s9p_usbphy_pmu(p, false);
 }
 
 static const struct phy_ops s9p_usbphy_ops = {
@@ -357,11 +373,8 @@ static int s9p_usbphy_probe(struct platform_device *pdev)
 
 	p->pmu = syscon_regmap_lookup_by_phandle(dev->of_node,
 						 "samsung,pmu-syscon");
-	if (IS_ERR(p->pmu)) {
-		dev_warn(dev, "no PMU syscon (%ld), isolation left as is\n",
-			 PTR_ERR(p->pmu));
-		p->pmu = NULL;
-	}
+	if (IS_ERR(p->pmu))
+		return dev_err_probe(dev, PTR_ERR(p->pmu), "PMU syscon\n");
 
 	p->clks[0].id = "ref";
 	p->clks[1].id = "phy";
