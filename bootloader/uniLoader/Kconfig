@@ -66,6 +66,15 @@ menu "Building options"
 		help
 		  Select this if the bootloader copies the ramdisk itself
 
+	config EXYNOS9810_KASLR_SEED
+		bool "Seed Linux KASLR using the Exynos9810 Secure World RNG"
+		depends on EXYNOS_9810 && LIBFDT
+		help
+		  Request a fresh 64-bit seed from Samsung firmware and pass it to
+		  Linux in /chosen/kaslr-seed. Enable for Exynos9810 configurations
+		  with firmware known to provide the CryptoManager DTRNG service.
+		  If the firmware returns an error, continue booting without a seed.
+
 endmenu
 
 source "drivers/Kconfig"
