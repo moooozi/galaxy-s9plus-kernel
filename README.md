@@ -116,6 +116,9 @@ The matching userspace splash/theme settings are shipped separately by images.
 
 ## Build and validate
 
+See the [Debian arm64 kernel baseline](DEBIAN-KERNEL-BASELINE.md) for the
+release config comparison and the dual-stack UFW smoke test.
+
 ```
 python3 scripts/ci/check-source.py
 mkdir -p dist
