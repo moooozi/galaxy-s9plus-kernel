@@ -16,7 +16,28 @@ The reference for Debian 13 is the generic 4 KiB arm64 flavour. This audit used 
 | Module trust and alternate boot paths | Debian builds module signature verification and lockdown support, with module signature enforcement off in this reference config. r6 lacks that support and enables both kexec interfaces. Review kexec requirements and the loader's trust model. Any signature enforcement needs to cover the separately built audio, Bluetooth and sensor modules, plus rollback and recovery. An APT signature authenticates the package during delivery. |
 | ABI and device support | Debian enables 32-bit ARM compatibility and ships many drivers as modules. The S9+ uses a 64-bit userspace and needs its own boot-critical built-ins, DTB, initramfs and loader. Test real workloads before expanding compatibility or changing built-ins to modules. |
 
-Debian configuration is a feature reference. Debian 13 uses a different kernel series and carries distribution patches. The S9+ release process must track the supported upstream stable series, the downstream patch set and relevant Debian security advisories independently of Debian userspace upgrades. [Debian Kernel Handbook](https://kernel-team.pages.debian.net/kernel-handbook/ch-common-tasks.html)
+The comparison above records the earlier r6 review. The new star2lte trial uses
+Debian's 7.3.10-1 source and patch series, and layers a small phone fragment over
+Debian's common and arm64 configuration. The source version is a local trial;
+automatic tracking of Debian releases and security fixes is not yet implemented.
+[Debian Kernel Handbook](https://kernel-team.pages.debian.net/kernel-handbook/ch-common-tasks.html)
+
+## star2lte configuration decisions
+
+`src/configs/star2lte-debian.config` enables the UFS-to-ext4 early boot path
+inside the kernel because the embedded initramfs does not load modules before
+mounting USERDATA. It enables the port's power, charging, display, networking,
+LED, input, watchdog and USB support. Some are kept built in to preserve the
+tested recovery and early-boot behavior; this is a conservative choice rather
+than proof that all could not be modules. The 48-bit virtual-address choice
+also preserves the tested layout and needs separate compatibility research.
+
+The fragment retains the known command line and built-in firmware. It disables
+`STRICT_DEVMEM` because the current initramfs uses `/dev/mem` to arm recovery;
+this is a security tradeoff, not a Debian default. It disables debug information
+to fit local disk space, and enables `/proc/config.gz` for verification. Debian's
+module compression remains in place. Compile and runtime verification do not
+prove that every retained override is individually necessary.
 
 ## Remaining kernel work
 
@@ -34,7 +55,7 @@ with the tested S9+ kernel binaries.
 
 ```sh
 python3 scripts/ci/package-debian-flavour.py linux_7.3.10-1.debian.tar.xz \
-  dist/unified .build/kernel-ci/src/mainline/out .build/debian-flavour-packages
+  /path/to/kernel-bundle /path/to/kernel-objects /path/to/new-output-directory
 ```
 
 Run in Debian 13 with `dpkg-dev`, `debhelper`, `make`, arm64 binutils and the

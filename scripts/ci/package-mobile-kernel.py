@@ -47,7 +47,9 @@ def main():
     modules.mkdir(parents=True)
     (stage / 'lib').symlink_to('usr/lib')  # Only for host depmod; never archived.
     installed = work / 'module-install/lib/modules' / release
-    for path in (installed / 'kernel').rglob('*.ko'):
+    for path in (installed / 'kernel').rglob('*'):
+        if not path.is_file() or not path.name.endswith(('.ko', '.ko.xz', '.ko.zst')):
+            continue
         target = modules / path.relative_to(installed)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, target)
@@ -57,7 +59,7 @@ def main():
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(work / f'{kind}-driver' / name, target)
     module_manifest = []
-    for path in sorted(modules.rglob('*.ko')):
+    for path in sorted(p for p in modules.rglob('*') if p.is_file() and p.name.endswith(('.ko', '.ko.xz', '.ko.zst'))):
         vermagic = subprocess.check_output(['modinfo', '-F', 'vermagic', str(path)], text=True).strip()
         if not vermagic.startswith(release + ' '):
             raise ValueError(f'{path}: wrong vermagic {vermagic}')

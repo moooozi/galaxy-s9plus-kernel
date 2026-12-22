@@ -47,7 +47,7 @@ class SharedPackage(unittest.TestCase):
             for name, data in metadata.items():
                 self.assertEqual((deb_payload / staged_prefix / name).read_bytes(), data)
             self.assertFalse((deb_payload / module_prefix).exists())
-            self.assertIn('--preserve-legacy-modules', (out / 'deb-root/DEBIAN/preinst').read_text())
+            self.assertFalse((out / 'deb-root/DEBIAN/preinst').exists())
             payload = out / 'payload'
             for name in ('s9plus-audio', 's9plus-bluetooth', 's9plus-sensorhub', 's9plus-sensors', 's9plus-battery-settings'):
                 self.assertTrue((payload / f'usr/lib/systemd/system/{name}.service').is_file())
@@ -97,13 +97,14 @@ class SharedPackage(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn('invalid package metadata', result.stderr)
 
-    def test_old_kernel_without_policy_cannot_lose_its_guard(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / 'kernel-manifest.json').write_text(json.dumps({
-                'variant': 'unified', 'version': '7.3.10', 'revision': 3,
-                'release': '7.3.10-s9plus'}))
-            result = subprocess.run(['python3', str(REPO / 'scripts/ci/package-distributions.py'),
-                                     str(root), str(root / 'out')], capture_output=True, text=True)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn('invalid package metadata', result.stderr)
+    def test_old_release_names_are_rejected(self):
+        for release in ('7.3.10-s9plus', '7.3.10-s9plus-r3'):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / 'kernel-manifest.json').write_text(json.dumps({
+                    'variant': 'unified', 'version': '7.3.10', 'revision': 3,
+                    'release': release, 'cpuidle_policy': 'kernel'}))
+                result = subprocess.run(['python3', str(REPO / 'scripts/ci/package-distributions.py'),
+                                         str(root), str(root / 'out')], capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('invalid package metadata', result.stderr)

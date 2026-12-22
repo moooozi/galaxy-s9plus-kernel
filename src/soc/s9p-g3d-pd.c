@@ -332,6 +332,7 @@ static const struct of_device_id s9p_g3d_pd_of_match[] = {
 	{ .compatible = "samsung,exynos9810-g3d-pd" },
 	{ }
 };
+MODULE_DEVICE_TABLE(of, s9p_g3d_pd_of_match);
 
 static struct platform_driver s9p_g3d_pd_driver = {
 	.probe	= s9p_g3d_pd_probe,
@@ -342,3 +343,6 @@ static struct platform_driver s9p_g3d_pd_driver = {
 	},
 };
 builtin_platform_driver(s9p_g3d_pd_driver);
+
+MODULE_DESCRIPTION("G3D power domain for the Samsung Exynos 9810");
+MODULE_LICENSE("GPL v2");

@@ -6,7 +6,7 @@ config = dict(line.split('=', 1) for line in Path(sys.argv[1]).read_text().split
               if line.startswith('CONFIG_') and '=' in line)
 required = ['SCSI_UFS_EXYNOS9810', 'EXT4_FS', 'S9PLUS_CPUIDLE', 'USB_CONFIGFS',
             'CHARGER_MAX77705', 'BATTERY_MAX17042', 'S9PLUS_CHARGE_LIMIT',
-            'DRM_S9P_DECON', 'DRM_PANFROST', 'TOUCHSCREEN_S6SY761', 'RFKILL',
+            'DRM_S9P_DECON',
             'LEDS_CLASS_MULTICOLOR', 'LEDS_MAX77705', 'SECURITY_APPARMOR',
             'SECURITY_LANDLOCK', 'SECURITY_YAMA', 'SECURITY_DMESG_RESTRICT',
             'CPU_MITIGATIONS', 'MITIGATE_SPECTRE_BRANCH_HISTORY', 'UNMAP_KERNEL_AT_EL0',
@@ -14,15 +14,15 @@ required = ['SCSI_UFS_EXYNOS9810', 'EXT4_FS', 'S9PLUS_CPUIDLE', 'USB_CONFIGFS',
             'VMAP_STACK', 'STRICT_KERNEL_RWX', 'STRICT_MODULE_RWX',
             'HARDENED_USERCOPY', 'FORTIFY_SOURCE', 'INIT_ON_ALLOC_DEFAULT_ON',
             'SLAB_FREELIST_RANDOM', 'SLAB_FREELIST_HARDENED', 'SLAB_BUCKETS',
-            'BPF_UNPRIV_DEFAULT_OFF', 'SECCOMP_FILTER', 'PSI', 'MEMCG', 'CFS_BANDWIDTH',
-            'NETFILTER', 'NF_CONNTRACK', 'NF_NAT', 'NF_TABLES', 'NF_TABLES_INET',
-            'NF_TABLES_IPV4', 'NF_TABLES_IPV6', 'NFT_CT', 'NFT_NAT', 'NFT_MASQ',
-            'NFT_REJECT_INET', 'NFT_COMPAT', 'BRIDGE',
-            'BRIDGE_NETFILTER', 'VXLAN']
+            'BPF_UNPRIV_DEFAULT_OFF', 'SECCOMP_FILTER', 'PSI', 'MEMCG', 'CFS_BANDWIDTH']
 for symbol in required:
     if config.get('CONFIG_' + symbol) != 'y':
         raise SystemExit(f'required built-in missing: {symbol}')
-for symbol in ['SND', 'BT', 'IIO']:
+for symbol in ['SND', 'BT', 'IIO', 'DRM_PANFROST', 'TOUCHSCREEN_S6SY761', 'RFKILL',
+               'NETFILTER', 'NF_CONNTRACK', 'NF_NAT',
+               'NF_TABLES', 'NF_TABLES_INET', 'NF_TABLES_IPV4', 'NF_TABLES_IPV6',
+               'NFT_CT', 'NFT_NAT', 'NFT_MASQ', 'NFT_REJECT_INET', 'NFT_COMPAT',
+               'BRIDGE', 'BRIDGE_NETFILTER', 'VXLAN']:
     if config.get('CONFIG_' + symbol) not in ('y', 'm'):
         raise SystemExit(f'required subsystem missing: {symbol}')
 

@@ -57,8 +57,21 @@ release config comparison and the dual-stack UFW smoke test.
 python3 scripts/ci/check-source.py
 ```
 
-The Debian-source build pipeline is under development; see the Debian kernel
-baseline document for the local packaging trial and validation status.
+For the local Debian 7.3.10-1 trial, prepare the checksum-pinned Debian source
+and patch series with `scripts/build/prepare-debian-star2lte.sh` in an
+environment with `quilt`. Then run `scripts/build/build-debian-star2lte.sh`
+in the ARM64 cross-build environment, setting `SOURCE`, `BUILD`, `BUSYBOX` and
+`REVISION` to the prepared source, build directory, static ARM64 BusyBox and
+positive local revision. The builder layers `src/configs/star2lte-debian.config`
+over Debian's common and arm64 configuration, compiles the Image and DTB, and
+installs matching in-tree and external modules. `package-debian-trial.sh`
+creates a guarded BOOT bundle; it is not a signed Debian package.
+
+The trial currently disables debug information to fit local disk space, keeps
+`/dev/mem` recovery access, and uses the previously tested 48-bit virtual
+address layout. These are explicit choices requiring further review. Debian's
+module compression remains enabled. The automated Debian release tracking,
+signed package publication and image integration are not implemented yet.
 
 The parent port's [hardware validation](https://github.com/moooozi/galaxy-s9plus-mainline-linux/blob/kernel-driver-integration-20261112/docs/driver-validation-2026-11-12.md)
 is for kernel 7.3.1, CPUs2/3 idle, guarded sensor startup and bounded audio

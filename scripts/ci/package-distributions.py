@@ -74,17 +74,6 @@ def assemble_payload(bundle, out, manifest):
     return payload
 
 
-def legacy_preinst(variant):
-    updater = (REPO / 'packaging/runtime/usr/libexec/s9plus-install-boot').read_text()
-    return f'''#!/bin/sh
-set -eu
-[ "${{S9PLUS_IMAGE_BUILD:-}}" != 1 ] || exit 0
-[ -f /usr/share/s9plus-kernel/{variant}/kernel-manifest.json ] || exit 0
-exec /usr/bin/python3 - --preserve-legacy-modules /usr/share/s9plus-kernel/{variant} <<'S9PLUS_UPDATER'
-{updater}S9PLUS_UPDATER
-'''
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('bundle', type=Path)
@@ -111,7 +100,6 @@ if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
         'set -eu\ncase "${1:-configure}" in configure|triggered) ;; *) exit 0 ;; esac\n',
         1,
     )
-    preserve = legacy_preinst(variant)
     deb = out / 'deb-root'
     shutil.copytree(payload, deb)
     control = deb / 'DEBIAN'
@@ -129,8 +117,6 @@ Description: Galaxy S9+ mainline kernel ({variant}) with matching uniLoader BOOT
 ''')
     (control / 'postinst').write_text(hook)
     (control / 'postinst').chmod(0o755)
-    (control / 'preinst').write_text(preserve)
-    (control / 'preinst').chmod(0o755)
     subprocess.run(['dpkg-deb', '--root-owner-group', '--build', str(deb),
                     str(out / f'{name}_{version}-{revision}_arm64.deb')], check=True)
 

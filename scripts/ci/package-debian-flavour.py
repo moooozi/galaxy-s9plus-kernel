@@ -75,7 +75,8 @@ def stage_kernel(source, bundle, objects, manifest, flavour):
         if '..' in relative.parts or sha256(modules / relative) != module['sha256']:
             raise ValueError(f'Module does not match BOOT: {relative}')
         verified.add(modules / relative)
-    if verified != set(modules.rglob('*.ko')):
+    actual = {p for p in modules.rglob('*') if p.is_file() and p.name.endswith(('.ko', '.ko.xz', '.ko.zst'))}
+    if verified != actual:
         raise ValueError('Module archive and manifest contain different files')
     modules.rename(installed)
     modules.parent.rmdir()
@@ -133,9 +134,6 @@ fi
 exec /usr/libexec/s9plus-install-boot /usr/share/s9plus-kernel/unified
 ''')
     hook.chmod(0o755)
-    preinst = debian / 'linux-s9plus.preinst'
-    preinst.write_text(distribution_packaging.legacy_preinst('unified'))
-    preinst.chmod(0o755)
     postinst = debian / 'linux-s9plus.postinst'
     postinst.write_text(f'''#!/bin/sh
 set -eu

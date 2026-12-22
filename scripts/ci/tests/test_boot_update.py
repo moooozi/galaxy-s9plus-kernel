@@ -24,7 +24,8 @@ class BootUpdate(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.blob = b'ANDROID!' + b'\0' * 4096 + b'SEANDROIDENFORCE'
         (self.root / 'boot-s9plus.img').write_bytes(self.blob)
-        self.manifest = {'variant':'unified', 'version':'7.3.4', 'release':'7.3.4-s9plus',
+        self.manifest = {'variant':'unified', 'version':'7.3.4', 'revision': 2,
+                         'release':'7.3.4-r2',
                          'boot_sha256':hashlib.sha256(self.blob).hexdigest()}
         self.write_manifest()
     def tearDown(self):
@@ -42,21 +43,25 @@ class BootUpdate(unittest.TestCase):
         self.write_manifest()
         with self.assertRaises(ValueError): updater.verify_candidate(self.root)
     def test_cross_variant_kernel_is_rejected(self):
-        self.manifest['release'] = '7.3.4-s9plus-full'
+        self.manifest['variant'] = 'full'
         self.write_manifest()
         with self.assertRaises(ValueError): updater.verify_candidate(self.root)
 
     def test_revisioned_star2lte_release(self):
-        self.manifest.update(release='7.3.4-r2', revision=2)
-        self.write_manifest()
         updater.verify_candidate(self.root)
         self.manifest['revision'] = 3
         self.write_manifest()
         with self.assertRaises(ValueError): updater.verify_candidate(self.root)
 
-    def test_legacy_variant_is_rejected_even_with_matching_release(self):
+    def test_old_release_names_are_rejected(self):
+        for release in ('7.3.4-s9plus', '7.3.4-s9plus-r2'):
+            self.manifest['release'] = release
+            self.write_manifest()
+            with self.assertRaises(ValueError): updater.verify_candidate(self.root)
+
+    def test_non_unified_variant_is_rejected(self):
         for variant in ('full', 'embedding'):
-            self.manifest.update(variant=variant, release='7.3.4-s9plus-' + variant)
+            self.manifest['variant'] = variant
             self.write_manifest()
             with self.assertRaises(ValueError): updater.verify_candidate(self.root)
 
@@ -82,26 +87,11 @@ class BootUpdate(unittest.TestCase):
         updater.backup_boot(boot, len(original), backups)
         self.assertEqual(backup.read_bytes(), original)
 
-    def test_legacy_modules_survive_package_replacement(self):
-        modules, state = self.root / 'modules', self.root / 'state'
-        legacy = modules / self.manifest['release']
-        legacy.mkdir(parents=True)
-        (legacy / 'fixture.ko').write_bytes(b'legacy module')
-        (legacy / 'build').symlink_to('/missing')
-        with patch.object(updater.os, 'sync'):
-            updater.preserve_legacy_modules(self.root, modules, state)
-            shutil.rmtree(legacy)
-            legacy.mkdir()
-            (legacy / 'build').symlink_to('/missing')
-            updater.restore_legacy_modules(modules, state)
-        self.assertEqual((legacy / 'fixture.ko').read_bytes(), b'legacy module')
-        self.assertEqual((legacy / 'build').readlink(), Path('/missing'))
-
     @unittest.skipUnless(shutil.which('depmod'), 'depmod required')
     def test_same_version_upgrade_keeps_modules_when_boot_write_rolls_back(self):
         modules = self.root / 'modules'
         for revision in (2, 3):
-            release = f'7.3.4-s9plus-r{revision}'
+            release = f'7.3.4-r{revision}'
             source = self.root / release
             source.mkdir()
             for name in ('modules.order', 'modules.builtin', 'modules.builtin.modinfo'):
@@ -124,7 +114,7 @@ class BootUpdate(unittest.TestCase):
                                target, len(original), self.root / 'backups')
         self.assertEqual(target.read_bytes(), original)
         for revision in (2, 3):
-            tree = modules / f'7.3.4-s9plus-r{revision}'
+            tree = modules / f'7.3.4-r{revision}'
             self.assertTrue((tree / 'modules.dep').exists())
             self.assertEqual((tree / f'module-r{revision}.fixture').read_bytes(),
                              f'kernel revision {revision}'.encode())

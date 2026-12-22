@@ -29,37 +29,6 @@ def sync_directory(path):
         os.close(fd)
 
 
-def preserve_legacy_modules(directory, modules=MODULES, state=STATE):
-    """Snapshot package-owned modules before the first upgrade removes them."""
-    manifest_path = directory / 'kernel-manifest.json'
-    if not manifest_path.is_file():
-        return
-    release = json.loads(manifest_path.read_text())['release']
-    if not re.fullmatch(r'\d+\.\d+(?:\.\d+)?-s9plus', release):
-        return
-    source = modules / release
-    saved = state / 'legacy-modules'
-    if saved.exists() or not source.is_dir():
-        return
-    state.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=state) as work:
-        snapshot = Path(work) / 'snapshot'
-        shutil.copytree(source, snapshot / release, symlinks=True)
-        os.sync()
-        snapshot.rename(saved)
-        sync_directory(state)
-
-
-def restore_legacy_modules(modules=MODULES, state=STATE):
-    saved = state / 'legacy-modules'
-    if not saved.is_dir():
-        return
-    modules.mkdir(parents=True, exist_ok=True)
-    subprocess.run(['cp', '-a', str(saved) + '/.', str(modules)], check=True)
-    os.sync()
-    shutil.rmtree(saved)
-
-
 def verify_modules(manifest, directory):
     prefix = Path('usr/lib/modules') / manifest['release']
     for item in manifest['modules']:
@@ -118,12 +87,9 @@ def verify_candidate(directory):
         raise ValueError('unknown kernel variant')
     if not re.fullmatch(r'[0-9]+\.[0-9]+(?:\.[0-9]+)?', manifest['version']):
         raise ValueError('invalid kernel version')
-    legacy_release = manifest['version'] + '-s9plus'
     revision = str(manifest.get('revision', ''))
-    revisioned = {f"{manifest['version']}-r{revision}", f'{legacy_release}-r{revision}'}
-    if manifest['release'] != legacy_release and (
-        not re.fullmatch(r'[1-9][0-9]*', revision) or manifest['release'] not in revisioned
-    ):
+    if (not re.fullmatch(r'[1-9][0-9]*', revision)
+            or manifest['release'] != f"{manifest['version']}-r{revision}"):
         raise ValueError('kernel version/release mismatch')
     if not 2048 < boot.stat().st_size <= 57671680:
         raise ValueError('invalid BOOT size')
@@ -204,9 +170,6 @@ def write_boot(boot, expected, target, size, backup_dir):
 
 
 def main():
-    if sys.argv[1] == '--preserve-legacy-modules':
-        preserve_legacy_modules(Path(sys.argv[2]))
-        return
     directory = Path(sys.argv[1])
     if os.environ.get('S9PLUS_IMAGE_BUILD') == '1':
         manifest, boot = verify_candidate(directory)
@@ -222,7 +185,6 @@ def main():
         raise RuntimeError('BOOT updates are restricted to samsung,star2lte')
     lock = open('/run/s9plus-kernel-update.lock', 'w')
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    restore_legacy_modules()
     manifest, boot = verify_candidate(directory)
     source = directory / 'modules' / manifest['release']
     if source.exists():
