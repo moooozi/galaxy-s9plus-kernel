@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Turn a verified kernel bundle into Debian payload and Alpine abuild input."""
+"""Turn a verified kernel bundle into a Debian package."""
 import argparse
-import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import re
@@ -134,46 +133,6 @@ Description: Galaxy S9+ mainline kernel ({variant}) with matching uniLoader BOOT
     (control / 'preinst').chmod(0o755)
     subprocess.run(['dpkg-deb', '--root-owner-group', '--build', str(deb),
                     str(out / f'{name}_{version}-{revision}_arm64.deb')], check=True)
-    alpine = out / 'apkbuild'
-    alpine.mkdir()
-    with tarfile.open(alpine / 'payload.tar.gz', 'w:gz') as archive:
-        for path in sorted(payload.rglob('*')):
-            if path.is_file():
-                item = archive.gettarinfo(str(path), str(path.relative_to(payload)))
-                item.uid = item.gid = 0
-                item.uname = item.gname = 'root'
-                with path.open('rb') as stream:
-                    archive.addfile(item, stream)
-    checksum = hashlib.sha512((alpine / 'payload.tar.gz').read_bytes()).hexdigest()
-    for suffix in ('post-install', 'post-upgrade'):
-        path = alpine / f'{name}.{suffix}'
-        path.write_text(install)
-        path.chmod(0o755)
-    pre_upgrade = alpine / f'{name}.pre-upgrade'
-    pre_upgrade.write_text(preserve)
-    pre_upgrade.chmod(0o755)
-    (alpine / 'APKBUILD').write_text(f'''# Maintainer: moooozi <moooozi@users.noreply.github.com>
-# Precompiled in this repository's cross-kernel workflow; no compilation here.
-pkgname={name}
-pkgver={version}
-pkgrel={int(revision)-1}
-pkgdesc="Galaxy S9+ mainline kernel ({variant}) and matching uniLoader BOOT"
-url="https://github.com/moooozi/galaxy-s9plus-kernel"
-arch="aarch64"
-license="GPL-2.0-only"
-depends="python3 kmod util-linux merge-usr !linux-s9plus-full !linux-s9plus-embedding"
-provides="linux-samsung-star2lte-mainline=$pkgver-r$pkgrel"
-install="$pkgname.post-install $pkgname.pre-upgrade $pkgname.post-upgrade"
-source="payload.tar.gz"
-options="!check !strip !tracedeps !archcheck"
-build() {{ :; }}
-package() {{
-    mkdir -p "$pkgdir"
-    cp -a "$srcdir"/usr "$pkgdir"/
-    if [ -d "$srcdir"/etc ]; then cp -a "$srcdir"/etc "$pkgdir"/; fi
-}}
-sha512sums="{checksum}  payload.tar.gz"
-''')
 
 
 if __name__ == '__main__':

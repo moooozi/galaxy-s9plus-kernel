@@ -44,13 +44,10 @@ class SharedPackage(unittest.TestCase):
             self.assertEqual(deb.name, 'linux-s9plus_7.3.4-2_arm64.deb')
             deb_payload = root / 'deb-payload'
             subprocess.run(['dpkg-deb', '--extract', str(deb), str(deb_payload)], check=True)
-            with tarfile.open(out / 'apkbuild/payload.tar.gz') as archive:
-                for name, data in metadata.items():
-                    self.assertEqual((deb_payload / staged_prefix / name).read_bytes(), data)
-                    self.assertEqual(archive.extractfile(staged_prefix + name).read(), data)
+            for name, data in metadata.items():
+                self.assertEqual((deb_payload / staged_prefix / name).read_bytes(), data)
             self.assertFalse((deb_payload / module_prefix).exists())
             self.assertIn('--preserve-legacy-modules', (out / 'deb-root/DEBIAN/preinst').read_text())
-            self.assertIn('--preserve-legacy-modules', (out / 'apkbuild/linux-s9plus.pre-upgrade').read_text())
             payload = out / 'payload'
             for name in ('s9plus-audio', 's9plus-bluetooth', 's9plus-sensorhub', 's9plus-sensors', 's9plus-battery-settings'):
                 self.assertTrue((payload / f'usr/lib/systemd/system/{name}.service').is_file())
@@ -58,13 +55,12 @@ class SharedPackage(unittest.TestCase):
             self.assertFalse((payload / 'usr/lib/systemd/system/s9plus-cpuidle.service').exists())
             self.assertFalse((payload / 'usr/sbin/s9plus-cpuidle').exists())
             self.assertFalse((payload / 'etc/s9plus/battery-preservation.json').exists())
-            self.assertIn('pkgname=linux-s9plus\n', (out / 'apkbuild/APKBUILD').read_text())
             self.assertIn('/usr/share/s9plus-kernel/unified', (out / 'deb-root/DEBIAN/postinst').read_text())
             self.assertIn('linux-s9plus-full, linux-s9plus-embedding', (out / 'deb-root/DEBIAN/control').read_text())
 
-            # Exercise the actual migration for both package formats without
+            # Exercise the actual migration without
             # touching systemd or block devices on the test host.
-            for hook in (out / 'deb-root/DEBIAN/postinst', out / 'apkbuild/linux-s9plus.post-upgrade'):
+            for hook in (out / 'deb-root/DEBIAN/postinst',):
                 original = hook.read_text()
                 link = root / 's9plus-cpuidle.service'
                 script = original.replace('/etc/systemd/system/multi-user.target.wants/s9plus-cpuidle.service', str(link))
@@ -92,7 +88,6 @@ class SharedPackage(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn('missing module metadata: modules.order', result.stderr)
             self.assertFalse(list(broken.glob('*.deb')))
-            self.assertFalse((broken / 'apkbuild').exists())
 
     def test_legacy_bundle_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
