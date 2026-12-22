@@ -1,3 +1,108 @@
+Package: linux-base-7.3.10-r10
+Source: linux
+Version: 7.3.10-10+star2lte1
+Architecture: arm64
+Maintainer: moooozi <92719420+moooozi@users.noreply.github.com>
+Installed-Size: 10501
+Filename: pool/linux-base-7.3.10-r10_7.3.10-10+star2lte1_arm64.deb
+Size: 2324792
+MD5sum: 1ccc0f9212ab081fb56df4dbed554d5a
+SHA1: 2a53334a134650995163fe32831630a66c7754ec
+SHA256: 36c218d33a4a3ec414623262b64284ece134de29478a0906921f3f531951ea56
+Section: kernel
+Priority: optional
+Homepage: https://www.kernel.org/
+Description: Linux 7.3.10 for Samsung Galaxy S9+ (Exynos9810) (base files)
+ This package contains files for Linux 7.3.10 on Samsung Galaxy S9+
+ (Exynos9810) that are used for both installing the kernel and building
+ additional modules.
+
+Package: linux-binary-7.3.10-r10
+Source: linux
+Version: 7.3.10-10+star2lte1
+Architecture: arm64
+Maintainer: moooozi <92719420+moooozi@users.noreply.github.com>
+Installed-Size: 39049
+Depends: linux-base-7.3.10-r10 (= 7.3.10-10+star2lte1)
+Filename: pool/linux-binary-7.3.10-r10_7.3.10-10+star2lte1_arm64.deb
+Size: 11350360
+MD5sum: b87d7898bf2fe68fa6ff027c8aabee8f
+SHA1: ee77f982373f06e086f93e0f8966f5bf2e1eccd1
+SHA256: 7c1966586c4df9d9e05e0edbdc4a48a645e4711c82e7a79fcb4cf4870eb9af44
+Section: kernel
+Priority: optional
+Homepage: https://www.kernel.org/
+Description: Linux 7.3.10 for Samsung Galaxy S9+ (Exynos9810) (kernel image)
+ This package contains the kernel image for Linux 7.3.10 on Samsung Galaxy
+ S9+ (Exynos9810).
+ .
+ This does not provide a complete kernel installation.  You should normally
+ install linux-image-7.3.10-r10.
+
+Package: linux-image-7.3.10-r10
+Source: linux
+Version: 7.3.10-10+star2lte1
+Architecture: arm64
+Maintainer: moooozi <92719420+moooozi@users.noreply.github.com>
+Installed-Size: 15
+Pre-Depends: linux-base (>= 4.17~)
+Depends: dracut | initramfs-tools (>= 0.120+deb8u2) | linux-initramfs-tool, linux-base-7.3.10-r10 (= 7.3.10-10+star2lte1), linux-binary-7.3.10-r10 (= 7.3.10-10+star2lte1), linux-modules-7.3.10-r10 (= 7.3.10-10+star2lte1)
+Recommends: apparmor
+Suggests: debian-kernel-handbook, firmware-linux-free, linux-doc-7.3
+Breaks: flash-kernel (<< 3.110~), fwupdate (<< 12-7), initramfs-tools (<< 0.120+deb8u2), reform-tools (<< 1.83~), u-boot-efi-dtb (<< 5~), wireless-regdb (<< 2019.06.03-1~)
+Filename: pool/linux-image-7.3.10-r10_7.3.10-10+star2lte1_arm64.deb
+Size: 1888
+MD5sum: aeb80564009c2258053094655c35ce9c
+SHA1: 3736f1e83bf8ef0a34a07f6789f9fa3537b44136
+SHA256: 2b5f2494efc3f7413f0ea47ea3ff0de0a2cc451fa1fc6aef640eb056de63bc94
+Section: kernel
+Priority: optional
+Homepage: https://www.kernel.org/
+Description: Linux 7.3.10 for Samsung Galaxy S9+ (Exynos9810)
+ The Linux kernel 7.3.10 and modules for use on Samsung Galaxy S9+
+ (Exynos9810).
+
+Package: linux-modules-7.3.10-r10
+Source: linux
+Version: 7.3.10-10+star2lte1
+Architecture: arm64
+Maintainer: moooozi <92719420+moooozi@users.noreply.github.com>
+Installed-Size: 57372
+Depends: kmod, linux-base-7.3.10-r10 (= 7.3.10-10+star2lte1)
+Filename: pool/linux-modules-7.3.10-r10_7.3.10-10+star2lte1_arm64.deb
+Size: 55261820
+MD5sum: 925748c3092c9848d8fa229be1597497
+SHA1: e54845915f68229a3860441eca395b91f1867ea6
+SHA256: 9b3ae0b99fc30fe58ece8471423e114646c54cf9a69358db8b4282cfc624853c
+Section: kernel
+Priority: optional
+Homepage: https://www.kernel.org/
+Description: Linux 7.3.10 for Samsung Galaxy S9+ (Exynos9810) (modules)
+ This contains the kernel modules for Linux 7.3.10 on Samsung Galaxy S9+
+ (Exynos9810).
+ .
+ This does not provide a complete kernel installation.  You should normally
+ install linux-image-7.3.10-r10.
+
+Package: linux-s9plus
+Source: linux
+Version: 7.3.10-10+star2lte1
+Architecture: arm64
+Maintainer: moooozi <92719420+moooozi@users.noreply.github.com>
+Installed-Size: 43535
+Depends: linux-image-7.3.10-r10 (= 7.3.10-10+star2lte1), python3, udev
+Conflicts: linux-s9plus-embedding, linux-s9plus-full
+Filename: pool/linux-s9plus_7.3.10-10+star2lte1_arm64.deb
+Size: 12785604
+MD5sum: 416ed95d6af498b70944849352984df3
+SHA1: 0beaaac1e4a5fc7ad2c043dff0681458f9b2509a
+SHA256: 95383aa4989b1d7bf471df62c30ff554dce7c96d80ee2e286917a265d290b477
+Section: kernel
+Priority: optional
+Homepage: https://www.kernel.org/
+Description: Samsung Galaxy S9+ kernel and uniLoader integration
+ Selects the S9+ Debian kernel flavour and installs its guarded BOOT updater.
+
 Package: linux-s9plus
 Version: 7.3.10-3
 Architecture: arm64

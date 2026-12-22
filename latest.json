@@ -1,14 +1,34 @@
 {
-  "url": "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git",
-  "series": "7.3",
-  "policy": "latest-supported-patch",
-  "releases_url": "https://www.kernel.org/releases.json",
-  "mirrors": [
-    "https://github.com/gregkh/linux.git"
-  ],
   "version": "7.3.10",
-  "tag": "v7.3.10",
-  "commit": "ea5adf2e9e933a41805de530979d773340ee0cc0",
-  "resolved_from": "https://github.com/gregkh/linux.git",
-  "revision": 6
+  "revision": 10,
+  "release": "7.3.10-r10",
+  "tag": "v7.3.10-r10",
+  "package_version": "7.3.10-10+star2lte1",
+  "port_commit": "118362b8d8b3bc8d3592e2b8826f4d0c1f9016ab",
+  "packages": {
+    "linux-base-7.3.10-r10": "linux-base-7.3.10-r10_7.3.10-10+star2lte1_arm64.deb",
+    "linux-binary-7.3.10-r10": "linux-binary-7.3.10-r10_7.3.10-10+star2lte1_arm64.deb",
+    "linux-image-7.3.10-r10": "linux-image-7.3.10-r10_7.3.10-10+star2lte1_arm64.deb",
+    "linux-modules-7.3.10-r10": "linux-modules-7.3.10-r10_7.3.10-10+star2lte1_arm64.deb",
+    "linux-s9plus": "linux-s9plus_7.3.10-10+star2lte1_arm64.deb"
+  },
+  "files": {
+    "boot-candidate.tar.gz": "509ec03668474c964d76ea7771f87aff6366f0dda21f385d2495d367f019067b",
+    "kernel-manifest.json": "24bb0057025ed1355b19d0fc59aade40376aa465215b47b483dbbd44e9a3bdf6",
+    "linux-base-7.3.10-r10_7.3.10-10+star2lte1_arm64.deb": "36c218d33a4a3ec414623262b64284ece134de29478a0906921f3f531951ea56",
+    "linux-binary-7.3.10-r10_7.3.10-10+star2lte1_arm64.deb": "7c1966586c4df9d9e05e0edbdc4a48a645e4711c82e7a79fcb4cf4870eb9af44",
+    "linux-image-7.3.10-r10_7.3.10-10+star2lte1_arm64.deb": "2b5f2494efc3f7413f0ea47ea3ff0de0a2cc451fa1fc6aef640eb056de63bc94",
+    "linux-modules-7.3.10-r10_7.3.10-10+star2lte1_arm64.deb": "9b3ae0b99fc30fe58ece8471423e114646c54cf9a69358db8b4282cfc624853c",
+    "linux-s9plus_7.3.10-10+star2lte1_arm64.deb": "95383aa4989b1d7bf471df62c30ff554dce7c96d80ee2e286917a265d290b477",
+    "linux_7.3.10-1.debian.tar.xz": "3fe5f9eefaa5128780ddde083ac0aef2f1c53aa3ab7885c77665fb7ee2430093",
+    "s9plus-port-source.tar.zst": "e1dd9661f9693ff3dc704c510a8c5005acb845c07ba0359fc1127e23e9f4bb59"
+  },
+  "boot_bundle": "boot-candidate.tar.gz",
+  "boot_sha256": "c8612a5ec669d1a20b6ce43d7abc7d275c2bcbb20b12b14415d6cc202316de2a",
+  "kernel_config_sha256": "9634f256d51621a4a2a852b75854b4e4e3e39a6db911f299fa986e637fd6fc83",
+  "debian_orig_url": "https://deb.debian.org/debian/pool/main/l/linux/linux_7.3.10.orig.tar.xz",
+  "debian_orig_sha256": "a45e2d74eb7657540f4a5a3c48364f4dfe609bb3342a60b52091821062cd39ea",
+  "debian_packaging": "linux_7.3.10-1.debian.tar.xz",
+  "debian_packaging_sha256": "3fe5f9eefaa5128780ddde083ac0aef2f1c53aa3ab7885c77665fb7ee2430093",
+  "port_source": "s9plus-port-source.tar.zst"
 }
