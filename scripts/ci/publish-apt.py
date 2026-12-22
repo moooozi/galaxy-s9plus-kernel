@@ -109,11 +109,11 @@ def rebuild_apt(site):
                                                         capture_output=True).stdout)
     release = subprocess.run([
         'apt-ftparchive',
-        "-oAPT::FTPArchive::Release::Origin=Galaxy S9+ kernels",
-        '-oAPT::FTPArchive::Release::Suite=stable',
-        '-oAPT::FTPArchive::Release::Codename=stable',
-        '-oAPT::FTPArchive::Release::Architectures=arm64',
-        '-oAPT::FTPArchive::Release::Components=main',
+        '-o', 'APT::FTPArchive::Release::Origin=Galaxy S9+ kernels',
+        '-o', 'APT::FTPArchive::Release::Suite=stable',
+        '-o', 'APT::FTPArchive::Release::Codename=stable',
+        '-o', 'APT::FTPArchive::Release::Architectures=arm64',
+        '-o', 'APT::FTPArchive::Release::Components=main',
         'release', 'dists/stable'], cwd=apt, check=True, capture_output=True).stdout
     (dists / 'Release').write_bytes(release)
     wrapper = os.environ['GPG_SIGNING_WRAPPER']
