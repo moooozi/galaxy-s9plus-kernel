@@ -20,10 +20,29 @@ Debian configuration is a feature reference. Debian 13 uses a different kernel s
 
 ## Remaining kernel work
 
-1. **Verify the candidate on the phone.** Boot with direct USB serial recovery available. Check the runtime settings and workload behavior below, then prove a signed package upgrade and a BOOT rollback with matching modules. Validate the shared Debian UFW policy with a fresh authenticated SSH connection over direct USB and the router path before switching away from the temporary firewall.
+1. **Complete hardware validation.** The r7 candidate booted over direct USB and passed the runtime checks below. Test the router path and cold boot, then prove a signed package upgrade and a BOOT rollback with matching modules. Validate the shared Debian UFW policy with a fresh authenticated SSH connection over direct USB and the router path before switching away from the temporary firewall.
 2. **Review kernel trust and recovery together.** Establish the loader's boot trust model and the need for each kexec interface. Design module verification around the full in-tree and external module sets and the old BOOT rollback path before requiring signatures or enabling lockdown. Audit the early recovery writes, charging-mode detection, debugfs and SysRq users. Test TWRP entry, watchdog recovery and offline charging before tightening direct device-memory access. [Linux module signing documentation](https://docs.kernel.org/admin-guide/module-signing.html)
 
 AppArmor profile loading is tracked with the Debian headless image. The S9+ kernel already enables the LSM. The installed image needs the Debian `apparmor` package and runtime verification of the loaded profiles.
+
+## Build the local Debian kernel flavour
+
+Pass Debian's `linux_7.3.10-1.debian.tar.xz`, the S9+ 7.3.10 kernel bundle
+and the matching kernel object directory to the local packager. It checks
+the Debian archive hash and uses Debian's package generator and build rules
+with the tested S9+ kernel binaries.
+
+```sh
+python3 scripts/ci/package-debian-flavour.py linux_7.3.10-1.debian.tar.xz \
+  dist/unified .build/kernel-ci/src/mainline/out .build/debian-flavour-packages
+```
+
+Run in Debian 13 with `dpkg-dev`, `debhelper`, `make`, arm64 binutils and the
+`python3-debian`, `python3-dacite` and `python3-jinja2` packages. The five
+resulting `.deb` files include Debian's versioned kernel packages and the
+`linux-s9plus` integration package. This kernel packaging uses `linux-base`
+from Trixie backports. For a local image build, pass the five `.deb` files to
+`image/debian/build.sh` in the image repository.
 
 ## Compare a release candidate
 
@@ -39,4 +58,6 @@ On the temporary setup, `common-host-firewall` owns one inet table. The other ta
 
 ## Candidate verification
 
-`7.3.10-s9plus-ufwtest` built locally using the cached source and objects. The Image, S9+ DTB, in-tree modules and four external S9+ modules built successfully, and all 523 modules matched the candidate's release. Debian 13 UFW `0.36.2-9` with iptables-nft `1.8.11` enabled and reloaded the full policy for IPv4 and IPv6 in the ARM64 VM. Both families allowed TCP 22 and dropped the connection to unlisted TCP 2224. The VM also passed the restricted kernel log, PSI and cgroup CPU quota checks. The handset still runs r6 with the temporary nftables policy. Hardware boot, serial recovery and the shared role's cutover are pending.
+`7.3.10-s9plus-r7` was rebuilt locally using the cached source, objects and original compiler. The effective config differs from `7.3.10-s9plus-ufwtest` only in its release name. The S9+ BOOT and 523 matching modules passed the guarded installer's input checks. Debian 13 UFW `0.36.2-9` with iptables-nft `1.8.11` enabled and reloaded in the ARM64 VM. Both families allowed TCP 22 and dropped unlisted TCP 2224. The VM also passed the restricted kernel log, PSI and cgroup CPU quota checks.
+
+On the handset, TWRP recovery was verified over USB before the guarded BOOT write. The r7 boot returned to SSH with the expected config, KASLR, KPTI, firmware RNG, `veth`, dmesg restriction, PSI and a 10% systemd CPU quota. All eight CPUs were online. The managed nftables input chain had its default-drop policy. The r6 BOOT backup and matching module tree were retained. Hardware rollback and the shared UFW role cutover remain pending.

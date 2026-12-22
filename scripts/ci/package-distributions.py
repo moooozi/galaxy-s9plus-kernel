@@ -12,13 +12,7 @@ import tarfile
 REPO = Path(__file__).resolve().parents[2]
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('bundle', type=Path)
-    parser.add_argument('output', type=Path)
-    args = parser.parse_args()
-    bundle, out = args.bundle.resolve(), args.output.resolve()
-    manifest = json.loads((bundle / 'kernel-manifest.json').read_text())
+def assemble_payload(bundle, out, manifest):
     variant, version = manifest['variant'], manifest['version']
     revision = str(manifest['revision'])
     if (variant != 'unified' or not re.fullmatch(r'[1-9][0-9]*', revision)
@@ -78,6 +72,30 @@ def main():
     # Publish source alongside the release, avoiding multi-hundred MB duplication
     # in every binary package.
     (docs / 'source').write_text('Corresponding source: GitHub release assets kernel-source.tar.zst and port-build-source.tar.zst.\n')
+    return payload
+
+
+def legacy_preinst(variant):
+    updater = (REPO / 'packaging/runtime/usr/libexec/s9plus-install-boot').read_text()
+    return f'''#!/bin/sh
+set -eu
+[ "${{S9PLUS_IMAGE_BUILD:-}}" != 1 ] || exit 0
+[ -f /usr/share/s9plus-kernel/{variant}/kernel-manifest.json ] || exit 0
+exec /usr/bin/python3 - --preserve-legacy-modules /usr/share/s9plus-kernel/{variant} <<'S9PLUS_UPDATER'
+{updater}S9PLUS_UPDATER
+'''
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('bundle', type=Path)
+    parser.add_argument('output', type=Path)
+    args = parser.parse_args()
+    bundle, out = args.bundle.resolve(), args.output.resolve()
+    manifest = json.loads((bundle / 'kernel-manifest.json').read_text())
+    payload = assemble_payload(bundle, out, manifest)
+    variant, version, revision = manifest['variant'], manifest['version'], str(manifest['revision'])
+    name = 'linux-s9plus'
     install = f'''#!/bin/sh
 set -eu
 /usr/libexec/s9plus-install-boot /usr/share/s9plus-kernel/{variant}
@@ -94,14 +112,7 @@ if [ -d /run/systemd/system ]; then systemctl daemon-reload || true; fi
         'set -eu\ncase "${1:-configure}" in configure|triggered) ;; *) exit 0 ;; esac\n',
         1,
     )
-    updater = (REPO / 'packaging/runtime/usr/libexec/s9plus-install-boot').read_text()
-    preserve = f'''#!/bin/sh
-set -eu
-[ "${{S9PLUS_IMAGE_BUILD:-}}" != 1 ] || exit 0
-[ -f /usr/share/s9plus-kernel/{variant}/kernel-manifest.json ] || exit 0
-exec /usr/bin/python3 - --preserve-legacy-modules /usr/share/s9plus-kernel/{variant} <<'S9PLUS_UPDATER'
-{updater}S9PLUS_UPDATER
-'''
+    preserve = legacy_preinst(variant)
     deb = out / 'deb-root'
     shutil.copytree(payload, deb)
     control = deb / 'DEBIAN'
