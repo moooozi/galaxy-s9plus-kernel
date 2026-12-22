@@ -70,8 +70,19 @@ creates a guarded BOOT bundle; it is not a signed Debian package.
 The trial currently disables debug information to fit local disk space, keeps
 `/dev/mem` recovery access, and uses the previously tested 48-bit virtual
 address layout. These are explicit choices requiring further review. Debian's
-module compression remains enabled. The automated Debian release tracking,
-signed package publication and image integration are not implemented yet.
+module compression remains enabled.
+
+## Release
+
+The `Debian kernel release` workflow is a manual `workflow_dispatch` with an
+optional revision (empty uses `release-policy.json`) and a publish input. It
+prepares the checksum-pinned Debian 7.3.10-1 source, builds
+`7.3.10-r<revision>` with the star2lte port, packages the uniLoader BOOT bundle
+and Debian flavour packages, and when publishing signs a GitHub Release and
+updates the signed APT repository on GitHub Pages. Debian source archives and
+ccache are cached between runs. Automatic tracking of new Debian source or
+security releases is not implemented yet; the pinned source version and patch
+archive hashes are updated manually.
 
 The parent port's [hardware validation](https://github.com/moooozi/galaxy-s9plus-mainline-linux/blob/kernel-driver-integration-20261112/docs/driver-validation-2026-11-12.md)
 is for kernel 7.3.1, CPUs2/3 idle, guarded sensor startup and bounded audio

@@ -18,8 +18,9 @@ The reference for Debian 13 is the generic 4 KiB arm64 flavour. This audit used 
 
 The comparison above records the earlier r6 review. The new star2lte trial uses
 Debian's 7.3.10-1 source and patch series, and layers a small phone fragment over
-Debian's common and arm64 configuration. The source version is a local trial;
-automatic tracking of Debian releases and security fixes is not yet implemented.
+Debian's common and arm64 configuration. Signed package publication and image
+integration use the manual `Debian kernel release` workflow; automatic tracking
+of Debian releases and security fixes is not yet implemented.
 [Debian Kernel Handbook](https://kernel-team.pages.debian.net/kernel-handbook/ch-common-tasks.html)
 
 ## star2lte configuration decisions
