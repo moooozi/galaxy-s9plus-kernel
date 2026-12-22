@@ -1,0 +1,128 @@
+Package: linux-s9plus
+Version: 7.3.10-3
+Architecture: arm64
+Maintainer: moooozi <moooozi@users.noreply.github.com>
+Depends: python3, kmod, util-linux
+Conflicts: linux-s9plus-full, linux-s9plus-embedding
+Filename: pool/linux-s9plus_7.3.10-3_arm64.deb
+Size: 12611362
+MD5sum: 5147a78b448e5774fff8b5c32ddc0407
+SHA1: 1cee6a3373fd1a5f20487b9e91c1e357de164e84
+SHA256: c07c9e39a95c442644df32bc454f586e7097b4ede2a43aae1a3aed6539ca2e6b
+Section: kernel
+Priority: optional
+Description: Galaxy S9+ mainline kernel (unified) with matching uniLoader BOOT
+ Includes verified modules and a guarded on-device BOOT update hook.
+
+Package: linux-s9plus
+Version: 7.3.10-4
+Architecture: arm64
+Maintainer: moooozi <moooozi@users.noreply.github.com>
+Depends: python3, kmod, util-linux
+Conflicts: linux-s9plus-full, linux-s9plus-embedding
+Filename: pool/linux-s9plus_7.3.10-4_arm64.deb
+Size: 12610456
+MD5sum: d4083cbe8dcf267d949efa13bcdf3b23
+SHA1: ac30b975d22985716a1b976836481b7ef102bdfe
+SHA256: ee109c7f9b642d250d1ba28b8d1119c3525e80dcdfff7ff4446e6ce127ecea22
+Section: kernel
+Priority: optional
+Description: Galaxy S9+ mainline kernel (unified) with matching uniLoader BOOT
+ Includes verified modules and a guarded on-device BOOT update hook.
+
+Package: linux-s9plus
+Version: 7.3.10-5
+Architecture: arm64
+Maintainer: moooozi <moooozi@users.noreply.github.com>
+Depends: python3, kmod, util-linux
+Conflicts: linux-s9plus-full, linux-s9plus-embedding
+Filename: pool/linux-s9plus_7.3.10-5_arm64.deb
+Size: 12611318
+MD5sum: bec56efd738147befe0754e7a121fa3e
+SHA1: 245e460b1775816c8437437d05a9f930f2320989
+SHA256: 1fd78552ab3136ccf34531b30a29cc76be96768808aeb4d841a765af26f24b0c
+Section: kernel
+Priority: optional
+Description: Galaxy S9+ mainline kernel (unified) with matching uniLoader BOOT
+ Includes verified modules and a guarded on-device BOOT update hook.
+
+Package: linux-s9plus
+Version: 7.3.10-6
+Architecture: arm64
+Maintainer: moooozi <moooozi@users.noreply.github.com>
+Depends: python3, kmod, util-linux
+Conflicts: linux-s9plus-full, linux-s9plus-embedding
+Filename: pool/linux-s9plus_7.3.10-6_arm64.deb
+Size: 13090732
+MD5sum: 0b17e515e03750c015b1aa501f65cc80
+SHA1: 13cd50bc119fd1a658e755cafa1c9b776e4b38b2
+SHA256: 7c9f944c8d1b291876f0d4b22214e9627b5cad254b31916165c0f2496a9ba6ea
+Section: kernel
+Priority: optional
+Description: Galaxy S9+ mainline kernel (unified) with matching uniLoader BOOT
+ Includes verified modules and a guarded on-device BOOT update hook.
+
+Package: linux-s9plus
+Version: 7.3.6-3
+Architecture: arm64
+Maintainer: moooozi <moooozi@users.noreply.github.com>
+Depends: python3, kmod, util-linux
+Conflicts: linux-s9plus-full, linux-s9plus-embedding
+Filename: pool/linux-s9plus_7.3.6-3_arm64.deb
+Size: 12586614
+MD5sum: ff0ba4d0c03044e234b2de03e412baac
+SHA1: 0f33cf8e7b3b34e902bc57b7c298ab8bf262e094
+SHA256: b69e743ed3e82e54073eeaf3a6e2b6a5aaa57d96660de0817ba7961d754dfef0
+Section: kernel
+Priority: optional
+Description: Galaxy S9+ mainline kernel (unified) with matching uniLoader BOOT
+ Includes verified modules and a guarded on-device BOOT update hook.
+
+Package: linux-s9plus
+Version: 7.3.7-3
+Architecture: arm64
+Maintainer: moooozi <moooozi@users.noreply.github.com>
+Depends: python3, kmod, util-linux
+Conflicts: linux-s9plus-full, linux-s9plus-embedding
+Filename: pool/linux-s9plus_7.3.7-3_arm64.deb
+Size: 12593580
+MD5sum: 8cf9e4a09f2fcddaca8d19760f4746f9
+SHA1: 86bbb9643c626f13d56957b0616f506dac9d2cf7
+SHA256: bf5dd4d02271ff9be203a6d14180e6abafa47cddf04885db4d5a67e821d3aed0
+Section: kernel
+Priority: optional
+Description: Galaxy S9+ mainline kernel (unified) with matching uniLoader BOOT
+ Includes verified modules and a guarded on-device BOOT update hook.
+
+Package: linux-s9plus
+Version: 7.3.8-3
+Architecture: arm64
+Maintainer: moooozi <moooozi@users.noreply.github.com>
+Depends: python3, kmod, util-linux
+Conflicts: linux-s9plus-full, linux-s9plus-embedding
+Filename: pool/linux-s9plus_7.3.8-3_arm64.deb
+Size: 12598030
+MD5sum: 45f3aac03578491950eb641f0fa7df05
+SHA1: 2e8cd0d95b4afb5dccfbab715d9e55787e9ef8d6
+SHA256: b7d3489abdb7681e6269bccaab9000bd6c83866a8572ef24971d7f71dfd0d5b0
+Section: kernel
+Priority: optional
+Description: Galaxy S9+ mainline kernel (unified) with matching uniLoader BOOT
+ Includes verified modules and a guarded on-device BOOT update hook.
+
+Package: linux-s9plus
+Version: 7.3.9-3
+Architecture: arm64
+Maintainer: moooozi <moooozi@users.noreply.github.com>
+Depends: python3, kmod, util-linux
+Conflicts: linux-s9plus-full, linux-s9plus-embedding
+Filename: pool/linux-s9plus_7.3.9-3_arm64.deb
+Size: 12602566
+MD5sum: 0044e011dd0c04cfa6bc9814adbe7d8a
+SHA1: 2564dd4b7de6bfbf16035dfb5e291dbfaa99109a
+SHA256: 962d170252b59064071cd22dac06c50b2dc5152edad5013c6c371f91bd3f3908
+Section: kernel
+Priority: optional
+Description: Galaxy S9+ mainline kernel (unified) with matching uniLoader BOOT
+ Includes verified modules and a guarded on-device BOOT update hook.
+
