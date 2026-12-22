@@ -44,6 +44,8 @@ BUILD="$work" TWRP_IMG="$reference" bash "$pack/scripts/build/pack_uniloader.sh"
 cp "$pack/dist/uniloader/boot-s9plus.img" "$bundle/"
 cp "$pack/dist/uniloader/boot-s9plus.img.loader.config" "$bundle/loader.config"
 cp "$out/.config" "$bundle/kernel.config"
+test -s "$work/sensors-compat/libwakelock-no-suspend.so"
+cp "$work/sensors-compat/libwakelock-no-suspend.so" "$bundle/"
 grep -Fx CONFIG_EXYNOS9810_KASLR_SEED=y "$bundle/loader.config"
 
 cp -a "$installed/kernel" "$module_tree/"
@@ -61,6 +63,21 @@ ln -s usr/lib "$stage/depmod/lib"
 ln -s "$bundle/modules" "$stage/depmod/usr/lib/modules"
 depmod -e -F "$out/System.map" -b "$stage/depmod" "$release" 2> "$stage/depmod.log"
 test ! -s "$stage/depmod.log" || { cat "$stage/depmod.log"; exit 1; }
+# Debian flavour packaging consumes the shared archive layout.
+python3 - "$module_tree" "$release" "$bundle/modules.tar.gz" <<'PY'
+import sys
+import tarfile
+from pathlib import Path
+
+tree, release, output = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
+with tarfile.open(output, 'w:gz') as archive:
+    for path in sorted(p for p in tree.rglob('*') if p.is_file()):
+        info = archive.gettarinfo(str(path), 'usr/lib/modules/' + release + '/' + str(path.relative_to(tree)))
+        info.uid = info.gid = 0
+        info.uname = info.gname = 'root'
+        with path.open('rb') as stream:
+            archive.addfile(info, stream)
+PY
 
 port_commit=$(git -c safe.directory="$repo" -C "$repo" rev-parse HEAD)
 port_dirty=$(git -c safe.directory="$repo" -C "$repo" status --porcelain)
@@ -94,7 +111,8 @@ manifest = {
     "release": release,
     "port_commit": sys.argv[5],
     "port_dirty": bool(sys.argv[7]),
-    "source_description": "Debian linux 7.3.10-1 with S9+ adaptations; local trial",
+    "cpuidle_policy": "kernel",
+    "source_description": "Debian linux 7.3.10-1 with S9+ star2lte adaptations",
     "debian_orig_sha256": "a45e2d74eb7657540f4a5a3c48364f4dfe609bb3342a60b52091821062cd39ea",
     "debian_patch_archive_sha256": "3fe5f9eefaa5128780ddde083ac0aef2f1c53aa3ab7885c77665fb7ee2430093",
     "boot_sha256": digest(bundle / "boot-s9plus.img"),

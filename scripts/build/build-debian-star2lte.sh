@@ -9,7 +9,16 @@ revision=${REVISION:?Set REVISION to a positive local kernel revision}
 [[ "$revision" =~ ^[1-9][0-9]*$ ]]
 test -s "$source/.pc/applied-patches"
 test -f "$source/debian/config/arm64/config"
-export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+export ARCH=arm64
+case "$(uname -m)" in
+    aarch64|arm64) export CROSS_COMPILE="${CROSS_COMPILE-}" ;;
+    *) export CROSS_COMPILE="${CROSS_COMPILE:-aarch64-linux-gnu-}" ;;
+esac
+# Allow ccache or another compiler wrapper in CI without changing the toolchain.
+cc=${CC:-${CROSS_COMPILE}gcc}
+host_cc=${HOSTCC:-gcc}
+read -r -a cc_command <<< "$cc"
+read -r -a host_cc_command <<< "$host_cc"
 
 BUILD="$work" bash "$repo/scripts/build/apply_drivers.sh" "$source"
 python3 "$repo/experiments/bluetooth/patch-btbcm-s9plus.py" "$source"
@@ -52,15 +61,22 @@ fi
     --set-str LOCALVERSION "-r$revision" -d LOCALVERSION_AUTO \
     --set-str INITRAMFS_SOURCE "$work/initramfs $work/initramfs-nodes.list" \
     --set-str EXTRA_FIRMWARE_DIR "$work/firmware"
-make -C "$source" O="$work/out" olddefconfig
-make -C "$source" O="$work/out" prepare
+make -C "$source" O="$work/out" CC="$cc" HOSTCC="$host_cc" olddefconfig
+make -C "$source" O="$work/out" CC="$cc" HOSTCC="$host_cc" prepare
 python3 "$repo/scripts/ci/check-config.py" "$work/out/.config"
 test "$(make -s -C "$source" O="$work/out" kernelrelease)" = "7.3.10-r$revision"
-make -C "$source" O="$work/out" -j"${BUILD_JOBS:-4}" Image exynos/exynos9810-star2lte.dtb modules
-make -C "$source" O="$work/out" INSTALL_MOD_PATH="$work/installed" modules_install
+make -C "$source" O="$work/out" CC="$cc" HOSTCC="$host_cc" -j"${BUILD_JOBS:-4}" \
+    Image exynos/exynos9810-star2lte.dtb modules
+make -C "$source" O="$work/out" CC="$cc" HOSTCC="$host_cc" \
+    INSTALL_MOD_PATH="$work/installed" modules_install
 for kind in audio bluetooth sensors; do
     mkdir -p "$work/$kind-driver"
     cp -a "$repo/experiments/$kind/driver/." "$work/$kind-driver/"
-    make -C "$source" O="$work/out" M="$work/$kind-driver" -j"${BUILD_JOBS:-4}" modules
+    make -C "$source" O="$work/out" CC="$cc" HOSTCC="$host_cc" \
+        M="$work/$kind-driver" -j"${BUILD_JOBS:-4}" modules
 done
+mkdir -p "$work/sensors-compat"
+"${cc_command[@]}" -shared -nostdlib -fPIC -Wl,-soname,libwakelock-no-suspend.so \
+    -o "$work/sensors-compat/libwakelock-no-suspend.so" \
+    "$repo/experiments/sensors/compat/wakelock-no-suspend.c"
 echo 'DEBIAN_STAR2LTE_BUILD_OK'

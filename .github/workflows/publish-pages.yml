@@ -1,0 +1,86 @@
+name: Publish kernel package repository
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published release tag to include in the package repository
+        type: string
+        required: true
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: kernel-pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: vars.PRODUCTION_SIGNING_READY == 'true'
+    runs-on: ubuntu-26.04
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install APT repository tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends apt-utils dpkg-dev gnupg
+      - name: Check out current Pages snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 --branch gh-pages \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site
+      - name: Download published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          mkdir -p dist/release
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir dist/release
+      - name: Import owner GPG signing key
+        uses: ./.github/actions/gpg-signing
+        with:
+          private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.GPG_PASSPHRASE }}
+          fingerprint: ${{ vars.GPG_SIGNING_KEY_FINGERPRINT }}
+      - name: Rebuild signed APT index
+        env:
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: python3 scripts/ci/publish-apt.py dist/release site "$RELEASE_TAG" "$GITHUB_REPOSITORY"
+      - name: Save repository snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          git -C site config user.name github-actions
+          git -C site config user.email github-actions[bot]@users.noreply.github.com
+          git -C site add .
+          if git -C site diff --cached --quiet; then
+            echo "No repository snapshot changes"
+          else
+            git -C site -c gpg.program="$GPG_SIGNING_WRAPPER" \
+              -c user.signingkey="$GPG_SIGNING_KEY_FINGERPRINT!" -c commit.gpgsign=true \
+              commit -m "Publish $RELEASE_TAG"
+            git -C site push origin HEAD:gh-pages
+          fi
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - name: Wait before retrying Pages deployment
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - name: Retry Pages deployment
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+      - name: Verify live repository
+        run: python3 scripts/ci/verify-live-repository.py
+      - name: Remove ephemeral GPG keyring
+        if: always()
+        run: python3 .github/actions/gpg-signing/cleanup.py
