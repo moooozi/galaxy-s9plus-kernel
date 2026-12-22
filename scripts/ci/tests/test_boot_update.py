@@ -46,6 +46,14 @@ class BootUpdate(unittest.TestCase):
         self.write_manifest()
         with self.assertRaises(ValueError): updater.verify_candidate(self.root)
 
+    def test_revisioned_star2lte_release(self):
+        self.manifest.update(release='7.3.4-r2', revision=2)
+        self.write_manifest()
+        updater.verify_candidate(self.root)
+        self.manifest['revision'] = 3
+        self.write_manifest()
+        with self.assertRaises(ValueError): updater.verify_candidate(self.root)
+
     def test_legacy_variant_is_rejected_even_with_matching_release(self):
         for variant in ('full', 'embedding'):
             self.manifest.update(variant=variant, release='7.3.4-s9plus-' + variant)

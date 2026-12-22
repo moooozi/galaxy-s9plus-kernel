@@ -16,7 +16,7 @@ def assemble_payload(bundle, out, manifest):
     revision = str(manifest['revision'])
     if (variant != 'unified' or not re.fullmatch(r'[1-9][0-9]*', revision)
             or not re.fullmatch(r'[0-9]+\.[0-9]+(?:\.[0-9]+)?', version)
-            or manifest['release'] != f'{version}-s9plus-r{revision}'
+            or manifest['release'] != f'{version}-r{revision}'
             or manifest.get('cpuidle_policy') != 'kernel'):
         raise ValueError('invalid package metadata')
     name = 'linux-s9plus'

@@ -120,9 +120,9 @@ def verify_candidate(directory):
         raise ValueError('invalid kernel version')
     legacy_release = manifest['version'] + '-s9plus'
     revision = str(manifest.get('revision', ''))
+    revisioned = {f"{manifest['version']}-r{revision}", f'{legacy_release}-r{revision}'}
     if manifest['release'] != legacy_release and (
-        not re.fullmatch(r'[1-9][0-9]*', revision)
-        or manifest['release'] != f'{legacy_release}-r{revision}'
+        not re.fullmatch(r'[1-9][0-9]*', revision) or manifest['release'] not in revisioned
     ):
         raise ValueError('kernel version/release mismatch')
     if not 2048 < boot.stat().st_size <= 57671680:

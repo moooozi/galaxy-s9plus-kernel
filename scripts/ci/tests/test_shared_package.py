@@ -18,13 +18,13 @@ class SharedPackage(unittest.TestCase):
             root = Path(tmp)
             bundle = root / 'bundle'
             bundle.mkdir()
-            manifest = {'variant': 'unified', 'version': '7.3.4', 'revision': 2, 'release': '7.3.4-s9plus-r2', 'cpuidle_policy': 'kernel'}
+            manifest = {'variant': 'unified', 'version': '7.3.4', 'revision': 2, 'release': '7.3.4-r2', 'cpuidle_policy': 'kernel'}
             (bundle / 'kernel-manifest.json').write_text(json.dumps(manifest))
             for name in ('boot-s9plus.img', 'kernel.config', 'libwakelock-no-suspend.so'):
                 (bundle / name).write_bytes(b'package test fixture')
             module_archive = bundle / 'modules.tar.gz'
-            module_prefix = 'usr/lib/modules/7.3.4-s9plus-r2/'
-            staged_prefix = 'usr/share/s9plus-kernel/unified/modules/7.3.4-s9plus-r2/'
+            module_prefix = 'usr/lib/modules/7.3.4-r2/'
+            staged_prefix = 'usr/share/s9plus-kernel/unified/modules/7.3.4-r2/'
             metadata = {
                 'modules.order': b'extra/fixture.ko\n',
                 'modules.builtin': b'',

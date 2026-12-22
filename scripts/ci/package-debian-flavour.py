@@ -176,9 +176,9 @@ def main():
         raise ValueError('Kernel version does not match the Debian packaging version')
     release = manifest['release']
     revision = int(manifest['revision'])
-    flavour = f's9plus-r{revision}'
+    flavour = f'r{revision}'
     if revision < 1 or release != f'{DEBIAN_VERSION}-{flavour}':
-        raise ValueError('Invalid S9+ kernel release')
+        raise ValueError('Invalid star2lte kernel release')
     for name, field in [('boot-s9plus.img', 'boot_sha256'), ('kernel.config', 'kernel_config_sha256')]:
         if sha256(bundle / name) != manifest[field]:
             raise ValueError(f'Checksum mismatch: {name}')
@@ -187,7 +187,7 @@ def main():
     source.mkdir(parents=True, exist_ok=False)
     with tarfile.open(archive) as upstream:
         upstream.extractall(source, filter='data')
-    configure_flavour(source, bundle, flavour, f'{DEBIAN_VERSION}-{revision}+s9plus1')
+    configure_flavour(source, bundle, flavour, f'{DEBIAN_VERSION}-{revision}+star2lte1')
     payload = stage_kernel(source, bundle, objects, manifest, flavour)
     configure_handset_package(source, payload, release)
     build_packages(source, flavour, release)

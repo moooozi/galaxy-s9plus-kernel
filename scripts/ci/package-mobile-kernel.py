@@ -40,7 +40,7 @@ def main():
     shutil.copyfile(work / 'sensors-compat/libwakelock-no-suspend.so', compat)
     manifest['sensor_compat_sha256'] = sha256(compat)
     release = (out / 'include/config/kernel.release').read_text().strip()
-    if release != f"{manifest['version']}-s9plus-r{int(manifest['revision'])}":
+    if release != f"{manifest['version']}-r{int(manifest['revision'])}":
         raise ValueError(f'Kernel release mismatch: {release}')
     stage = work / 'module-stage'
     modules = stage / 'usr/lib/modules' / release
