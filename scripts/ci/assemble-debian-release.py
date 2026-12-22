@@ -9,10 +9,7 @@ import subprocess
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-DEBIAN_VERSION = '7.3.10'
 DEBIAN_BASE = 'https://deb.debian.org/debian/pool/main/l/linux/'
-ORIG_NAME = f'linux_{DEBIAN_VERSION}.orig.tar.xz'
-DEBIAN_NAME = f'linux_{DEBIAN_VERSION}-1.debian.tar.xz'
 
 
 def sha256(path):
@@ -51,11 +48,16 @@ def main():
     manifest = json.loads(args.manifest.read_text())
     version = manifest['version']
     revision = int(manifest['revision'])
+    source_version = manifest.get('debian_source_version', '')
     release = manifest['release']
-    if (version != DEBIAN_VERSION or revision < 1
+    if (not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version)
+            or not re.fullmatch(re.escape(version) + r'-[0-9]+', source_version)
+            or revision < 1
             or release != f'{version}-r{revision}'
             or manifest.get('cpuidle_policy') != 'kernel'):
         raise ValueError('invalid Debian kernel manifest')
+    orig_name = f'linux_{version}.orig.tar.xz'
+    debian_name = f'linux_{source_version}.debian.tar.xz'
     if manifest.get('port_dirty'):
         raise ValueError('release manifest was built from a dirty kernel tree')
     if not re.fullmatch(r'[0-9a-f]{40}', str(manifest.get('port_commit', ''))):
@@ -91,7 +93,7 @@ def main():
 
     shutil.copyfile(args.bundle_tar, out / 'boot-candidate.tar.gz')
     shutil.copyfile(args.manifest, out / 'kernel-manifest.json')
-    shutil.copyfile(args.debian_tar, out / DEBIAN_NAME)
+    shutil.copyfile(args.debian_tar, out / debian_name)
     port_source = out / 's9plus-port-source.tar.zst'
     archive = subprocess.Popen(['git', '-C', str(REPO), 'archive', '--format=tar', 'HEAD'],
                                stdout=subprocess.PIPE)
@@ -110,15 +112,16 @@ def main():
         'release': release,
         'tag': tag,
         'package_version': package_version,
+        'debian_source_version': source_version,
         'port_commit': manifest['port_commit'],
         'packages': packages,
         'files': files,
         'boot_bundle': 'boot-candidate.tar.gz',
         'boot_sha256': manifest['boot_sha256'],
         'kernel_config_sha256': manifest['kernel_config_sha256'],
-        'debian_orig_url': DEBIAN_BASE + ORIG_NAME,
+        'debian_orig_url': DEBIAN_BASE + orig_name,
         'debian_orig_sha256': manifest['debian_orig_sha256'],
-        'debian_packaging': DEBIAN_NAME,
+        'debian_packaging': debian_name,
         'debian_packaging_sha256': manifest['debian_patch_archive_sha256'],
         'port_source': 's9plus-port-source.tar.zst',
     }

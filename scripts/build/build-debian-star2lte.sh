@@ -6,7 +6,9 @@ source=${SOURCE:?Set SOURCE to the Debian source tree with its patches applied}
 work=${BUILD:?Set BUILD to a fresh build directory}
 busybox=${BUSYBOX:?Set BUSYBOX to a static arm64 BusyBox executable}
 revision=${REVISION:?Set REVISION to a positive local kernel revision}
+kernel_version=${KERNEL_VERSION:?Set KERNEL_VERSION to the expected upstream kernel version}
 [[ "$revision" =~ ^[1-9][0-9]*$ ]]
+[[ "$kernel_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 test -s "$source/.pc/applied-patches"
 test -f "$source/debian/config/arm64/config"
 export ARCH=arm64
@@ -64,7 +66,7 @@ fi
 make -C "$source" O="$work/out" CC="$cc" HOSTCC="$host_cc" olddefconfig
 make -C "$source" O="$work/out" CC="$cc" HOSTCC="$host_cc" prepare
 python3 "$repo/scripts/ci/check-config.py" "$work/out/.config"
-test "$(make -s -C "$source" O="$work/out" kernelrelease)" = "7.3.10-r$revision"
+test "$(make -s -C "$source" O="$work/out" kernelrelease)" = "$kernel_version-r$revision"
 make -C "$source" O="$work/out" CC="$cc" HOSTCC="$host_cc" -j"${BUILD_JOBS:-4}" \
     Image exynos/exynos9810-star2lte.dtb modules
 make -C "$source" O="$work/out" CC="$cc" HOSTCC="$host_cc" \

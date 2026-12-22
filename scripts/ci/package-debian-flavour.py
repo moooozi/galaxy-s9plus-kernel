@@ -6,15 +6,13 @@ import importlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import struct
 import subprocess
 import tarfile
 
 distribution_packaging = importlib.import_module('package-distributions')
-
-DEBIAN_VERSION = '7.3.10'
-DEBIAN_PACKAGING_SHA256 = '3fe5f9eefaa5128780ddde083ac0aef2f1c53aa3ab7885c77665fb7ee2430093'
 
 
 def sha256(path):
@@ -145,7 +143,7 @@ fi
     postinst.chmod(0o755)
 
 
-def build_packages(source, flavour, release):
+def build_packages(source, flavour, release, abi_version):
     env = {**os.environ, 'DEB_BUILD_OPTIONS': 'nostrip', 'DEB_RULES_REQUIRES_ROOT': 'no'}
     stamp = f'debian/stamps/build_arm64_none_{flavour}'
     for name, target in [(f'linux-base-{release}', 'base'), (f'linux-binary-{release}', 'binary'),
@@ -153,7 +151,7 @@ def build_packages(source, flavour, release):
                          ('linux-s9plus', 'meta')]:
         args = ['dpkg-architecture', '-aarm64', '-c', 'make', '-f', 'debian/rules.real', '-o', stamp,
                 f'binary_{target}', 'ARCH=arm64', 'FEATURESET=none', f'FLAVOUR={flavour}',
-                f'ABINAME={DEBIAN_VERSION}', f'LOCALVERSION=-{flavour}', f'PACKAGE_NAME={name}',
+                f'ABINAME={abi_version}', f'LOCALVERSION=-{flavour}', f'PACKAGE_NAME={name}',
                 f'DH_OPTIONS=-p{name}', f'DESTDIR={source}/debian/{name}']
         if name != 'linux-s9plus' and target != 'base':
             args.append(f'INSTALLDOCS_LINK_DOC=linux-base-{release}')
@@ -167,15 +165,19 @@ def main():
     args = parser.parse_args()
     archive, bundle, objects, output = (getattr(args, name).resolve() for name in
                                        ('debian_packaging', 'bundle', 'objects', 'output'))
-    if sha256(archive) != DEBIAN_PACKAGING_SHA256:
-        raise ValueError('Expected the verified Debian linux 7.3.10-1 packaging archive')
     manifest = json.loads((bundle / 'kernel-manifest.json').read_text())
-    if manifest['version'] != DEBIAN_VERSION:
-        raise ValueError('Kernel version does not match the Debian packaging version')
-    release = manifest['release']
+    version = manifest['version']
     revision = int(manifest['revision'])
+    source_version = manifest['debian_source_version']
+    release = manifest['release']
+    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
+        raise ValueError('Invalid upstream kernel version in manifest')
+    if not re.fullmatch(re.escape(version) + r'-[0-9]+', source_version):
+        raise ValueError('Kernel version does not match the Debian source version')
+    if sha256(archive) != manifest['debian_patch_archive_sha256']:
+        raise ValueError('Debian packaging archive does not match the build manifest')
     flavour = f'r{revision}'
-    if revision < 1 or release != f'{DEBIAN_VERSION}-{flavour}':
+    if revision < 1 or release != f'{version}-{flavour}':
         raise ValueError('Invalid star2lte kernel release')
     for name, field in [('boot-s9plus.img', 'boot_sha256'), ('kernel.config', 'kernel_config_sha256')]:
         if sha256(bundle / name) != manifest[field]:
@@ -185,10 +187,15 @@ def main():
     source.mkdir(parents=True, exist_ok=False)
     with tarfile.open(archive) as upstream:
         upstream.extractall(source, filter='data')
-    configure_flavour(source, bundle, flavour, f'{DEBIAN_VERSION}-{revision}+star2lte1')
+    changelog = subprocess.check_output(
+        ['dpkg-parsechangelog', '-S', 'Version'], cwd=source, text=True).strip()
+    if changelog != source_version:
+        raise ValueError(
+            f'Debian packaging archive is version {changelog}, expected {source_version}')
+    configure_flavour(source, bundle, flavour, f'{version}-{revision}+star2lte1')
     payload = stage_kernel(source, bundle, objects, manifest, flavour)
     configure_handset_package(source, payload, release)
-    build_packages(source, flavour, release)
+    build_packages(source, flavour, release, version)
 
 
 if __name__ == '__main__':

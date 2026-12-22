@@ -4,8 +4,16 @@ set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 work=${BUILD:?Set BUILD to the completed build directory}
 revision=${REVISION:?Set REVISION to the build revision}
+kernel_version=${KERNEL_VERSION:?Set KERNEL_VERSION to the upstream kernel version}
+source_version=${DEBIAN_SOURCE_VERSION:?Set DEBIAN_SOURCE_VERSION to the Debian source version}
+orig_sha256=${DEBIAN_ORIG_SHA256:?Set DEBIAN_ORIG_SHA256 to the verified orig archive hash}
+packaging_sha256=${DEBIAN_PACKAGING_SHA256:?Set DEBIAN_PACKAGING_SHA256 to the verified packaging hash}
 [[ "$revision" =~ ^[1-9][0-9]*$ ]]
-release=7.3.10-r$revision
+[[ "$kernel_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+[[ "$source_version" =~ ^"$kernel_version"-[0-9]+$ ]]
+[[ "$orig_sha256" =~ ^[0-9a-f]{64}$ ]]
+[[ "$packaging_sha256" =~ ^[0-9a-f]{64}$ ]]
+release=$kernel_version-r$revision
 out=$work/out
 installed=$work/installed/lib/modules/$release
 destination=${DESTINATION:?Set DESTINATION to a new output directory}
@@ -82,7 +90,8 @@ PY
 port_commit=$(git -c safe.directory="$repo" -C "$repo" rev-parse HEAD)
 port_dirty=$(git -c safe.directory="$repo" -C "$repo" status --porcelain)
 python3 - "$bundle" "$release" "$repo/packaging/runtime/usr/libexec/s9plus-install-boot" \
-    "$pack/dist/uniloader/boot-s9plus.img.inputs.json" "$port_commit" "$revision" "$port_dirty" <<'PY'
+    "$pack/dist/uniloader/boot-s9plus.img.inputs.json" "$port_commit" "$revision" "$port_dirty" \
+    "$kernel_version" "$source_version" "$orig_sha256" "$packaging_sha256" <<'PY'
 import json
 from pathlib import Path
 import runpy
@@ -106,15 +115,16 @@ if len(modules) < 4:
     raise ValueError(f"Incomplete module set: found {len(modules)}")
 manifest = {
     "variant": "unified",
-    "version": "7.3.10",
+    "version": sys.argv[8],
     "revision": int(sys.argv[6]),
     "release": release,
     "port_commit": sys.argv[5],
     "port_dirty": bool(sys.argv[7]),
     "cpuidle_policy": "kernel",
-    "source_description": "Debian linux 7.3.10-1 with S9+ star2lte adaptations",
-    "debian_orig_sha256": "a45e2d74eb7657540f4a5a3c48364f4dfe609bb3342a60b52091821062cd39ea",
-    "debian_patch_archive_sha256": "3fe5f9eefaa5128780ddde083ac0aef2f1c53aa3ab7885c77665fb7ee2430093",
+    "debian_source_version": sys.argv[9],
+    "source_description": f"Debian linux {sys.argv[9]} with S9+ star2lte adaptations",
+    "debian_orig_sha256": sys.argv[10],
+    "debian_patch_archive_sha256": sys.argv[11],
     "boot_sha256": digest(bundle / "boot-s9plus.img"),
     "kernel_config_sha256": digest(bundle / "kernel.config"),
     "loader_config_sha256": digest(bundle / "loader.config"),

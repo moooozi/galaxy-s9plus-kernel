@@ -16,11 +16,14 @@ The reference for Debian 13 is the generic 4 KiB arm64 flavour. This audit used 
 | Module trust and alternate boot paths | Debian builds module signature verification and lockdown support, with module signature enforcement off in this reference config. r6 lacks that support and enables both kexec interfaces. Review kexec requirements and the loader's trust model. Any signature enforcement needs to cover the separately built audio, Bluetooth and sensor modules, plus rollback and recovery. An APT signature authenticates the package during delivery. |
 | ABI and device support | Debian enables 32-bit ARM compatibility and ships many drivers as modules. The S9+ uses a 64-bit userspace and needs its own boot-critical built-ins, DTB, initramfs and loader. Test real workloads before expanding compatibility or changing built-ins to modules. |
 
-The comparison above records the earlier r6 review. The new star2lte trial uses
-Debian's 7.3.10-1 source and patch series, and layers a small phone fragment over
-Debian's common and arm64 configuration. Signed package publication and image
-integration use the manual `Debian kernel release` workflow; automatic tracking
-of Debian releases and security fixes is not yet implemented.
+The comparison above records the earlier r6 review. The star2lte kernel uses
+Debian's 7.3.x source and patch series, layers a small phone fragment over
+Debian's common and arm64 configuration, and publishes signed packages through
+the `Debian kernel release` workflow. That workflow checks Debian's signed
+`sid` source index every six hours and tracks updates in the pinned `7.3`
+series without downgrades or automatic series upgrades. The r10 release used
+Debian `7.3.10-1`; release metadata records each release's Debian source version
+and verified archive hashes.
 [Debian Kernel Handbook](https://kernel-team.pages.debian.net/kernel-handbook/ch-common-tasks.html)
 
 ## star2lte configuration decisions
@@ -49,10 +52,11 @@ AppArmor profile loading is tracked with the Debian headless image. The S9+ kern
 
 ## Build the local Debian kernel flavour
 
-Pass Debian's `linux_7.3.10-1.debian.tar.xz`, the S9+ 7.3.10 kernel bundle
-and the matching kernel object directory to the local packager. It checks
-the Debian archive hash and uses Debian's package generator and build rules
-with the tested S9+ kernel binaries.
+Pass Debian's `linux_<debian-source>.debian.tar.xz`, the matching S9+ kernel
+bundle and the matching kernel object directory to the local packager. It
+checks the Debian archive hash against the build manifest, verifies the
+packaging changelog version and uses Debian's package generator and build
+rules with the tested S9+ kernel binaries.
 
 ```sh
 python3 scripts/ci/package-debian-flavour.py linux_7.3.10-1.debian.tar.xz \

@@ -5,11 +5,11 @@ work moves the kernel to Debian sources and Debian's arm64 configuration.
 Previous signed Debian packages and releases remain available during the
 transition. No new APK packages are built or published.
 
-The old automated release and repository publication pipelines have been
-retired while the Debian-source replacement is developed and verified. Do not
-assume that existing packages or repositories deliver the trial kernel.
-The on-device BOOT updater retains and verifies a full BOOT backup and matching
-modules before writing. Recovery still requires a usable TWRP installation.
+The old upstream and APK automated release pipelines have been retired. The
+Debian-source release workflow now tracks Debian's signed 7.3.x source index
+and publishes signed kernel packages and the APT repository. The on-device
+BOOT updater retains and verifies a full BOOT backup and matching modules
+before writing. Recovery still requires a usable TWRP installation.
 
 ## Battery preservation
 
@@ -57,15 +57,21 @@ release config comparison and the dual-stack UFW smoke test.
 python3 scripts/ci/check-source.py
 ```
 
-For the local Debian 7.3.10-1 trial, prepare the checksum-pinned Debian source
-and patch series with `scripts/build/prepare-debian-star2lte.sh` in an
-environment with `quilt`. Then run `scripts/build/build-debian-star2lte.sh`
-in the ARM64 cross-build environment, setting `SOURCE`, `BUILD`, `BUSYBOX` and
-`REVISION` to the prepared source, build directory, static ARM64 BusyBox and
-positive local revision. The builder layers `src/configs/star2lte-debian.config`
-over Debian's common and arm64 configuration, compiles the Image and DTB, and
-installs matching in-tree and external modules. `package-debian-trial.sh`
-creates a guarded BOOT bundle; it is not a signed Debian package.
+`scripts/ci/resolve-debian-release.py` resolves the current Debian source
+selection from Debian's signed `sid` Sources index (it prints the upstream
+version, Debian source version, archive URLs and verified SHA-256 hashes).
+Prepare that source and its patch series with
+`scripts/build/prepare-debian-star2lte.sh` in an environment with `quilt`,
+setting `DEBIAN_ORIG_SHA256` and `DEBIAN_PACKAGING_SHA256` to the resolved
+archive hashes. Then run `scripts/build/build-debian-star2lte.sh` in the ARM64
+cross-build environment, setting `SOURCE`, `BUILD`, `BUSYBOX`, `REVISION` and
+`KERNEL_VERSION` to the prepared source, build directory, static ARM64 BusyBox,
+positive local revision and expected upstream kernel version. The builder
+layers `src/configs/star2lte-debian.config` over Debian's common and arm64
+configuration, compiles the Image and DTB, and installs matching in-tree and
+external modules. `package-debian-trial.sh` creates a guarded BOOT bundle and
+takes `KERNEL_VERSION`, `DEBIAN_SOURCE_VERSION`, `DEBIAN_ORIG_SHA256` and
+`DEBIAN_PACKAGING_SHA256`; it is not a signed Debian package.
 
 The trial currently disables debug information to fit local disk space, keeps
 `/dev/mem` recovery access, and uses the previously tested 48-bit virtual
@@ -74,15 +80,30 @@ module compression remains enabled.
 
 ## Release
 
-The `Debian kernel release` workflow is a manual `workflow_dispatch` with an
-optional revision (empty uses `release-policy.json`) and a publish input. It
-prepares the checksum-pinned Debian 7.3.10-1 source, builds
-`7.3.10-r<revision>` with the star2lte port, packages the uniLoader BOOT bundle
-and Debian flavour packages, and when publishing signs a GitHub Release and
-updates the signed APT repository on GitHub Pages. Debian source archives and
-ccache are cached between runs. Automatic tracking of new Debian source or
-security releases is not implemented yet; the pinned source version and patch
-archive hashes are updated manually.
+The `Debian kernel release` workflow runs every six hours and can also be
+started with `workflow_dispatch` (optional local revision; empty uses
+`release-policy.json`, plus a publish input for test builds). Its selector
+fetches Debian's signed `sid` `InRelease`, verifies it with the Debian archive
+keyring, verifies `main/source/Sources.xz` against that signed index, and
+selects the newest Debian source in the `7.3` series configured by
+`release-policy.json`. The series is pinned: a newer 7.4 kernel is ignored and
+a missing supported 7.3.x source stops with an error.
+
+Nothing is built when the selected Debian source has already been released.
+Published Debian source versions never downgrade. A new 7.3.x upstream patch
+uses `package_revision`; a later Debian packaging revision of the same upstream
+version (for example `-2` after `-1`) increments the local revision
+automatically so the tag and package version stay unique. An existing tag is
+never replaced; an incomplete draft stops the run. Scheduled runs publish
+automatically when `PRODUCTION_SIGNING_READY` is set. Manual runs build an
+artifact by default and publish only when `publish` is selected.
+
+The build prepares the verified Debian source, builds
+`<version>-r<revision>` with the star2lte port, packages the uniLoader BOOT
+bundle and Debian flavour packages, and when publishing signs a GitHub Release
+and updates the signed APT repository on GitHub Pages. Debian source archives
+and ccache are cached between runs. Release metadata records the exact Debian
+source version and archive hashes. No automatic series upgrade is performed.
 
 The parent port's [hardware validation](https://github.com/moooozi/galaxy-s9plus-mainline-linux/blob/kernel-driver-integration-20261112/docs/driver-validation-2026-11-12.md)
 is for kernel 7.3.1, CPUs2/3 idle, guarded sensor startup and bounded audio

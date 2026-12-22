@@ -1,12 +1,14 @@
 #!/bin/bash
-# Prepare the verified Debian linux 7.3.10-1 source and patch series.
+# Prepare the verified Debian linux source and patch series for star2lte.
 set -euo pipefail
-original=${1:?Path to linux_7.3.10.orig.tar.xz}
-packaging=${2:?Path to linux_7.3.10-1.debian.tar.xz}
+original=${1:?Path to the verified orig.tar.xz archive}
+packaging=${2:?Path to the verified debian.tar.xz handset source package}
 destination=${3:?Path to a new source directory}
+orig_sha256=${DEBIAN_ORIG_SHA256:?Set DEBIAN_ORIG_SHA256 to the verified source archive hash}
+packaging_sha256=${DEBIAN_PACKAGING_SHA256:?Set DEBIAN_PACKAGING_SHA256 to the verified packaging hash}
 test ! -e "$destination"
-printf '%s  %s\n' a45e2d74eb7657540f4a5a3c48364f4dfe609bb3342a60b52091821062cd39ea "$original" | sha256sum -c
-printf '%s  %s\n' 3fe5f9eefaa5128780ddde083ac0aef2f1c53aa3ab7885c77665fb7ee2430093 "$packaging" | sha256sum -c
+printf '%s  %s\n' "$orig_sha256" "$original" | sha256sum -c
+printf '%s  %s\n' "$packaging_sha256" "$packaging" | sha256sum -c
 mkdir -p "$destination"
 tar -xf "$original" --strip-components=1 -C "$destination"
 tar -xf "$packaging" -C "$destination"

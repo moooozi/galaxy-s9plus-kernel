@@ -1,6 +1,8 @@
 name: Debian kernel release
-run-name: Debian kernel release ${{ inputs.revision == '' && 'from release policy' || format('r{0}', inputs.revision) }}
+run-name: Debian kernel release ${{ github.event_name == 'schedule' && 'scheduled check' || (inputs.revision == '' && 'from release policy' || format('r{0}', inputs.revision)) }}
 on:
+  schedule:
+    - cron: '17 */6 * * *'
   workflow_dispatch:
     inputs:
       revision:
@@ -18,29 +20,47 @@ concurrency:
   group: debian-kernel-release
   cancel-in-progress: false
 jobs:
-  build:
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 240
+  select:
+    if: github.event_name == 'workflow_dispatch' || vars.PRODUCTION_SIGNING_READY == 'true'
+    runs-on: ubuntu-26.04
     outputs:
-      revision: ${{ steps.release.outputs.revision }}
+      build: ${{ steps.release.outputs.build }}
       tag: ${{ steps.release.outputs.tag }}
+      revision: ${{ steps.release.outputs.revision }}
+      source_version: ${{ steps.release.outputs.source_version }}
+      upstream_version: ${{ steps.release.outputs.upstream_version }}
+      orig_url: ${{ steps.release.outputs.orig_url }}
+      orig_name: ${{ steps.release.outputs.orig_name }}
+      orig_sha256: ${{ steps.release.outputs.orig_sha256 }}
+      debian_url: ${{ steps.release.outputs.debian_url }}
+      debian_name: ${{ steps.release.outputs.debian_name }}
+      debian_sha256: ${{ steps.release.outputs.debian_sha256 }}
     steps:
       - uses: actions/checkout@v7
-      - name: Resolve release version
+      - name: Install Debian archive verification tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gpgv debian-archive-keyring
+      - name: Resolve Debian 7.3.x source
+        run: |
+          mkdir -p dist
+          python3 scripts/ci/resolve-debian-release.py > dist/debian-source.json
+      - name: Select kernel release
         id: release
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
           REVISION_INPUT: ${{ inputs.revision }}
         run: |
-          revision="$REVISION_INPUT"
-          if [ -z "$revision" ]; then
-            revision=$(python3 -c 'import json; print(json.load(open("release-policy.json"))["package_revision"])')
-          fi
-          case "$revision" in
-            ''|0|*[!0-9]*) echo "invalid kernel revision: $revision" >&2; exit 1 ;;
-          esac
-          echo "revision=$revision" >> "$GITHUB_OUTPUT"
-          echo "tag=v7.3.10-r$revision" >> "$GITHUB_OUTPUT"
-          echo "Building v7.3.10-r$revision"
+          python3 scripts/ci/prepare-debian-release.py dist/debian-source.json \
+            --output dist/kernel-selection.json
+  build:
+    needs: select
+    if: needs.select.outputs.build == 'true'
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -54,48 +74,68 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            .build/debian-kernel-flavour/linux_7.3.10.orig.tar.xz
-            .build/debian-kernel-flavour/linux_7.3.10-1.debian.tar.xz
-          key: debian-linux-7.3.10-1-source-v1
+            .build/debian-kernel-flavour/${{ needs.select.outputs.orig_name }}
+            .build/debian-kernel-flavour/${{ needs.select.outputs.debian_name }}
+          key: debian-linux-${{ needs.select.outputs.source_version }}-v1
       - name: Fetch verified Debian source
+        env:
+          ORIG_URL: ${{ needs.select.outputs.orig_url }}
+          ORIG_NAME: ${{ needs.select.outputs.orig_name }}
+          ORIG_SHA256: ${{ needs.select.outputs.orig_sha256 }}
+          DEBIAN_URL: ${{ needs.select.outputs.debian_url }}
+          DEBIAN_NAME: ${{ needs.select.outputs.debian_name }}
+          DEBIAN_SHA256: ${{ needs.select.outputs.debian_sha256 }}
         run: |
           mkdir -p .build/debian-kernel-flavour
           cd .build/debian-kernel-flavour
-          base=https://deb.debian.org/debian/pool/main/l/linux
-          if [ ! -f linux_7.3.10.orig.tar.xz ]; then
-            curl -fsSL --retry 3 -o linux_7.3.10.orig.tar.xz "$base/linux_7.3.10.orig.tar.xz"
-          fi
-          if [ ! -f linux_7.3.10-1.debian.tar.xz ]; then
-            curl -fsSL --retry 3 -o linux_7.3.10-1.debian.tar.xz "$base/linux_7.3.10-1.debian.tar.xz"
-          fi
-          printf '%s  %s\n' a45e2d74eb7657540f4a5a3c48364f4dfe609bb3342a60b52091821062cd39ea linux_7.3.10.orig.tar.xz | sha256sum -c
-          printf '%s  %s\n' 3fe5f9eefaa5128780ddde083ac0aef2f1c53aa3ab7885c77665fb7ee2430093 linux_7.3.10-1.debian.tar.xz | sha256sum -c
+          fetch() {
+            name=$1
+            url=$2
+            digest=$3
+            if [ -f "$name" ] && printf '%s  %s\n' "$digest" "$name" | sha256sum -c >/dev/null 2>&1; then
+              return
+            fi
+            rm -f "$name" "$name.part"
+            curl -fsSL --retry 3 -o "$name.part" "$url"
+            printf '%s  %s\n' "$digest" "$name.part" | sha256sum -c
+            mv "$name.part" "$name"
+          }
+          fetch "$ORIG_NAME" "$ORIG_URL" "$ORIG_SHA256"
+          fetch "$DEBIAN_NAME" "$DEBIAN_URL" "$DEBIAN_SHA256"
       - name: Fetch static arm64 BusyBox
         run: python3 scripts/build/fetch_busybox.py .build/busybox-arm64
       - name: Restore ccache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ccache
-          key: ${{ runner.os }}-${{ runner.arch }}-ccache-${{ hashFiles('scripts/build/**', 'src/**', 'experiments/**') }}-${{ steps.release.outputs.revision }}
+          key: ${{ runner.os }}-${{ runner.arch }}-ccache-${{ hashFiles('scripts/build/**', 'src/**', 'experiments/**') }}-${{ needs.select.outputs.upstream_version }}-${{ needs.select.outputs.revision }}
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-ccache-
       - name: Limit ccache size
         run: ccache --max-size=2G
       - name: Prepare patched Debian source
+        env:
+          ORIG_NAME: ${{ needs.select.outputs.orig_name }}
+          DEBIAN_NAME: ${{ needs.select.outputs.debian_name }}
+          UPSTREAM_VERSION: ${{ needs.select.outputs.upstream_version }}
+          DEBIAN_ORIG_SHA256: ${{ needs.select.outputs.orig_sha256 }}
+          DEBIAN_PACKAGING_SHA256: ${{ needs.select.outputs.debian_sha256 }}
         run: |
           rm -rf .build/debian-kernel-flavour/source-trial
           bash scripts/build/prepare-debian-star2lte.sh \
-            .build/debian-kernel-flavour/linux_7.3.10.orig.tar.xz \
-            .build/debian-kernel-flavour/linux_7.3.10-1.debian.tar.xz \
-            .build/debian-kernel-flavour/source-trial/linux-7.3.10
+            ".build/debian-kernel-flavour/$ORIG_NAME" \
+            ".build/debian-kernel-flavour/$DEBIAN_NAME" \
+            ".build/debian-kernel-flavour/source-trial/linux-$UPSTREAM_VERSION"
       - name: Build kernel and modules
         env:
-          REVISION: ${{ steps.release.outputs.revision }}
+          REVISION: ${{ needs.select.outputs.revision }}
+          UPSTREAM_VERSION: ${{ needs.select.outputs.upstream_version }}
         run: |
           rm -rf ".build/debian-kernel-flavour/build-r$REVISION"
-          SOURCE="$PWD/.build/debian-kernel-flavour/source-trial/linux-7.3.10" \
+          SOURCE="$PWD/.build/debian-kernel-flavour/source-trial/linux-$UPSTREAM_VERSION" \
           BUILD="$PWD/.build/debian-kernel-flavour/build-r$REVISION" \
           BUSYBOX="$PWD/.build/busybox-arm64" \
+          KERNEL_VERSION="$UPSTREAM_VERSION" \
           BUILD_JOBS="$(nproc)" \
           CC="ccache gcc" HOSTCC="ccache gcc" \
           bash scripts/build/build-debian-star2lte.sh
@@ -109,7 +149,11 @@ jobs:
           printf '%s  %s\n' 5b5d2290940203316024a94581107ffad17670bb2f596fd27ef483d3d2685994 .build/twrp-template.img | sha256sum -c
       - name: Package BOOT bundle
         env:
-          REVISION: ${{ steps.release.outputs.revision }}
+          REVISION: ${{ needs.select.outputs.revision }}
+          KERNEL_VERSION: ${{ needs.select.outputs.upstream_version }}
+          DEBIAN_SOURCE_VERSION: ${{ needs.select.outputs.source_version }}
+          DEBIAN_ORIG_SHA256: ${{ needs.select.outputs.orig_sha256 }}
+          DEBIAN_PACKAGING_SHA256: ${{ needs.select.outputs.debian_sha256 }}
         run: |
           dest="$PWD/.build/debian-kernel-flavour/release/r$REVISION"
           rm -rf "$dest"
@@ -119,7 +163,7 @@ jobs:
           bash scripts/build/package-debian-trial.sh
       - name: Extract checkout bundle
         env:
-          REVISION: ${{ steps.release.outputs.revision }}
+          REVISION: ${{ needs.select.outputs.revision }}
         run: |
           rm -rf .build/release
           mkdir -p .build/release/bundle
@@ -127,9 +171,11 @@ jobs:
             -C .build/release/bundle --strip-components=1
       - name: Build Debian flavour packages
         env:
-          REVISION: ${{ steps.release.outputs.revision }}
+          REVISION: ${{ needs.select.outputs.revision }}
+          DEBIAN_NAME: ${{ needs.select.outputs.debian_name }}
         run: |
-          docker run --rm -e REVISION="$REVISION" -v "$PWD:/work" -w /work \
+          docker run --rm -e REVISION="$REVISION" -e DEBIAN_NAME="$DEBIAN_NAME" \
+            -v "$PWD:/work" -w /work \
             docker.io/library/debian:trixie bash -ec '
               export DEBIAN_FRONTEND=noninteractive
               apt-get update -qq
@@ -137,20 +183,21 @@ jobs:
                 dpkg-dev debhelper python3 python3-debian python3-dacite python3-jinja2 \
                 make binutils-aarch64-linux-gnu kmod ca-certificates
               python3 scripts/ci/package-debian-flavour.py \
-                .build/debian-kernel-flavour/linux_7.3.10-1.debian.tar.xz \
+                ".build/debian-kernel-flavour/$DEBIAN_NAME" \
                 .build/release/bundle \
                 ".build/debian-kernel-flavour/build-r$REVISION/out" \
                 .build/release/packages
             '
       - name: Assemble release assets
         env:
-          REVISION: ${{ steps.release.outputs.revision }}
+          REVISION: ${{ needs.select.outputs.revision }}
+          DEBIAN_NAME: ${{ needs.select.outputs.debian_name }}
         run: |
           python3 scripts/ci/assemble-debian-release.py \
             --manifest .build/release/bundle/kernel-manifest.json \
             --bundle-tar ".build/debian-kernel-flavour/release/r$REVISION/boot-candidate.tar.gz" \
             --packages .build/release/packages \
-            --debian-tar .build/debian-kernel-flavour/linux_7.3.10-1.debian.tar.xz \
+            --debian-tar ".build/debian-kernel-flavour/$DEBIAN_NAME" \
             --output .build/release/assets
       - uses: actions/upload-artifact@v7
         with:
@@ -159,14 +206,18 @@ jobs:
           compression-level: 0
           retention-days: 7
   publish:
-    needs: build
-    if: inputs.publish == true && vars.PRODUCTION_SIGNING_READY == 'true'
+    needs: [select, build]
+    if: >-
+      needs.select.outputs.build == 'true' &&
+      vars.PRODUCTION_SIGNING_READY == 'true' &&
+      (github.event_name == 'schedule' || inputs.publish == true)
     runs-on: ubuntu-26.04
     permissions:
       contents: write
       actions: write
     env:
-      TAG: ${{ needs.build.outputs.tag }}
+      TAG: ${{ needs.select.outputs.tag }}
+      SOURCE_VERSION: ${{ needs.select.outputs.source_version }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -203,7 +254,7 @@ jobs:
           git push origin "refs/tags/$TAG"
           gh release create "$TAG" dist/release/* --verify-tag --draft \
             --title "Galaxy S9+ $TAG" \
-            --notes "Debian arm64 star2lte kernel $TAG with signed Debian packages, uniLoader BOOT, modules and port sources."
+            --notes "Debian arm64 star2lte kernel $TAG (Debian linux $SOURCE_VERSION) with signed Debian packages, uniLoader BOOT, modules and port sources."
           mkdir -p dist/release-check
           gh release download "$TAG" --dir dist/release-check
           for file in dist/release/*; do
