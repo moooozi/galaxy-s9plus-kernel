@@ -100,12 +100,18 @@ def stage_kernel(source, bundle, objects, manifest, flavour):
 def configure_handset_package(source, payload, release):
     debian = source / 'debian'
     control = debian / 'control'
+    # Mirror Debian's unversioned arm64 kernel meta package (linux-image-arm64):
+    # it depends on the base, image and modules packages and provides
+    # linux-image-generic, linux-latest-modules-<abi>-arm64 and
+    # wireguard-modules. Without the full set, apt resolves those virtual
+    # dependencies from a stock Debian kernel package instead.
     with control.open('a') as stream:
         stream.write(f'''
 Package: linux-s9plus
 Architecture: arm64
 Section: kernel
-Depends: linux-image-{release} (= ${{binary:Version}}), python3, udev, ${{misc:Depends}}
+Depends: linux-base-{release} (= ${{binary:Version}}), linux-image-{release} (= ${{binary:Version}}), linux-modules-{release} (= ${{binary:Version}}), python3, udev, ${{misc:Depends}}
+Provides: linux-image-generic, linux-latest-modules-{release}, wireguard-modules (= 1.0.0)
 Conflicts: linux-s9plus-full, linux-s9plus-embedding
 Description: Samsung Galaxy S9+ kernel and uniLoader integration
  Selects the S9+ Debian kernel flavour and installs its guarded BOOT updater.

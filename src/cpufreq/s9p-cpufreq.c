@@ -27,8 +27,9 @@
  *    hard-reset the SoC, measured).
  *  - a thermal cap read straight from the TMU (the stock 96/91 C hotplug
  *    limits are far too late for a phone that must never get hot): the
- *    M3 cluster steps down from 72 C, the A55 cluster from 76 C, the GPU
- *    from 80 C, each level with 8 C of hysteresis on the way back up.
+ *    M3 cluster steps down from 60 C (55 C with boost), the A55 cluster
+ *    from 68 C and the GPU from 64 C, each level with 8 C of hysteresis on
+ *    the way back up, keeping sustained SoC temperatures below about 70 C.
  */
 #include <linux/cpufreq.h>
 #include <linux/delay.h>
@@ -141,24 +142,24 @@ struct s9p_thermal_level {
 
 static const struct s9p_thermal_level s9p_thermal_big[] = {
 	{ 2704000,  0 },
-	{ 2327000, 72 },
-	{ 1794000, 80 },
-	/* #157/#160 repeatedly jumped 1794 -> 1066 under eight-core load.
-	 * Use the existing 1469 MHz / 850 mV point before the 88 C limit. */
-	{ 1469000, 84 },
-	{ 1066000, 88 },
+	{ 2327000, 55 },
+	{ 1794000, 61 },
+	/* Use the existing 1469 MHz / 850 mV and 1066 MHz / 750 mV points so
+	 * sustained load settles below about 70 C. */
+	{ 1469000, 65 },
+	{ 1066000, 69 },
 };
 
 static const struct s9p_thermal_level s9p_thermal_little[] = {
 	{ 1794000,  0 },
-	{ 1499333, 76 },
-	{ 1150500, 86 },
+	{ 1499333, 60 },
+	{ 1150500, 68 },
 };
 
 static const struct s9p_thermal_level s9p_thermal_gpu[] = {
 	{ 572000,  0 },
-	{ 455000, 80 },
-	{ 260000, 90 },
+	{ 455000, 64 },
+	{ 260000, 70 },
 };
 
 struct s9p_cluster {
