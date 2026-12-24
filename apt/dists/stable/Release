@@ -1,22 +1,22 @@
 Architectures: arm64
 Codename: stable
 Components: main
-Date: Wed, 23 Dec 2026 13:24:08 +0000
+Date: Thu, 24 Dec 2026 00:07:38 +0000
 Origin: Galaxy S9+ kernels
 Suite: stable
 MD5Sum:
- b69f535b951a73ae30363a8fbf043b55             1444 Release
- dd599ddd376a39bc86b985d6c39b4667            13635 main/binary-arm64/Packages
- bc30573e7aaf2d67b558309d85848843             3030 main/binary-arm64/Packages.gz
+ cebbc5fac6f7dab049f5ad40ba35ce0b             1444 Release
+ 818e1bb335316afb5e861c0882332903            18111 main/binary-arm64/Packages
+ 457413b75578f7c5ab7fb53b42ad8f5b             3683 main/binary-arm64/Packages.gz
 SHA1:
- 86d8d12ac49a1cd32ca73f60271833fe97efe36f             1444 Release
- e6061ebc0b88a895adfc813afd1c3ed9427cbd7c            13635 main/binary-arm64/Packages
- 37c54be78fb42860ed71aa030179d07661abeeae             3030 main/binary-arm64/Packages.gz
+ 6614ff9caba2851adea6364b1fba1c66bf57c9cd             1444 Release
+ c61527d755b6d5f795eb06878677b0a1a0288075            18111 main/binary-arm64/Packages
+ afd275c09aaca48e211fd907ec75411dbd15e23e             3683 main/binary-arm64/Packages.gz
 SHA256:
- 6b3dd187e494842250b5fd4af4d618c7d94c902d9253d1f39d2f1ad4162bde0e             1444 Release
- 15e00301d24f37d966669249fa4fb2f7736f72cfa7c2996198e5e4f389385a4d            13635 main/binary-arm64/Packages
- 3e7f83e4baf54f2c95fac01d583e3517696d2dbb71eb116e2725286a63845e77             3030 main/binary-arm64/Packages.gz
+ 6e176825da3666d1b942d0be54b5fd94f717620638db7c63f806ef8e8e4cae79             1444 Release
+ d9648ebdeb7c522042db05e6e8eb98e410594d8c0ded142d96744170d124b174            18111 main/binary-arm64/Packages
+ a4986da81f08f3beabf1c32c448dc8169725bcc6b9d2eb3c667bd8334c2175c1             3683 main/binary-arm64/Packages.gz
 SHA512:
- 694261dc95f65183e1467d02634e2735e14425297085f9f7c5624999d1afcbb428293e9d018624c6bf4ab9674a32a59d49cab6f4abd8be33ca419b8b54046817             1444 Release
- 8f6883fd69a3310ef136acc716b512db5bf47149f0284b42b50c89a5e99d46a3f5c9221083a08e2928e23ea331368db4ba3472ecf36046e28a2b1d7a1162c635            13635 main/binary-arm64/Packages
- f6a678c789def789fcc308aae0ffb401ce520675b1c041f0ac0ce21cf20eb5a887a7e22607172371dae15e576fa9039a9441a1932964aa35fc8c538c471e4250             3030 main/binary-arm64/Packages.gz
+ a376d34a3905701b1edf049fbba7ef486a3f3587ae26e290f9f9927277974ad614b982d25c655810df9a29313e65814daf0edc576f0e4cb41e30fa7c8b7b4fd8             1444 Release
+ b5b8b67b663ae79e7f0e334616b2364c3750badd4de8f63864f108ac865ef9244c268006323592608470cb70a424cef736d2d38f04f1dc8b7f4b2730333fd834            18111 main/binary-arm64/Packages
+ e4bb22d6e2d4a4717dd146a887af94e73741023366296e3383ed62e482dac1ff0525c2aa1ea718644fe87baae1b26219d504e3f6fdfd713535723fbca06bbe51             3683 main/binary-arm64/Packages.gz
